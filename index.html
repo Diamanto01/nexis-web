@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#08090d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nexis">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream: data:; connect-src 'self' data: blob: https://api.github.com; font-src 'self' data:">
+  <title>Nexis</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/auth.css">
+  <link rel="stylesheet" href="styles/shell.css">
+  <link rel="stylesheet" href="styles/friends.css">
+  <link rel="stylesheet" href="styles/chat.css">
+  <link rel="stylesheet" href="styles/call.css">
+  <link rel="stylesheet" href="styles/overlays.css">
+  <link rel="stylesheet" href="styles/extras.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="titlebar-brand">
+      <img src="assets/logo.svg" alt="" width="16" height="16">
+      <span>Nexis</span>
+    </div>
+    <div class="titlebar-center" id="titlebar-status"></div>
+  </header>
+  <div id="root"></div>
+  <div id="layer-modals"></div>
+  <div id="layer-popovers"></div>
+  <div id="toasts"></div>
+  <script src="web-config.js"></script>
+  <script src="nexis-web.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
