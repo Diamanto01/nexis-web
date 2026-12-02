@@ -220,6 +220,122 @@ html[data-theme="light"] .role-badge.admin { color: var(--accent); }
 .lvl-danger.sel { border-color: var(--red); background: rgba(255, 77, 109, .14); }
 .invite-out { margin-top: 10px; }
 
+/* ================================================================ Crimson Clock (aus Spirit Notes) */
+@font-face { font-family: 'Spirit Serif'; src: url('../assets/fonts/SpiritSerif-Regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Spirit Serif'; src: url('../assets/fonts/SpiritSerif-Bold.woff') format('woff'); font-weight: 600 900; font-display: swap; }
+
+#root { z-index: 1; }
+#bg-motif { position: fixed; z-index: 0; pointer-events: none; right: -220px; bottom: -260px; width: 860px; height: 860px; opacity: .1; }
+#bg-particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.motif-svg { width: 100%; height: 100%; }
+.motif-svg .m-stroke * { stroke: var(--accent-2); fill: none; }
+.motif-svg .m-num text { fill: var(--accent-2); font-family: 'Spirit Serif', Georgia, serif; font-size: 54px; font-weight: 700; }
+.motif-svg .m-hands line { stroke: var(--accent); stroke-linecap: round; }
+.motif-svg .m-hands circle { fill: var(--accent-2); }
+.motif-svg .m-spin { transform-origin: 500px 500px; animation: spin 120s linear infinite; }
+
+html[data-theme="crimson"] {
+  --bg-0: #0a0608; --bg-1: #120809; --bg-2: #150a0e; --bg-3: #1f0e14; --bg-4: #2a121a; --bg-5: #381823; --bg-panel: #0d0709;
+  --line: rgba(212, 175, 55, .14); --line-2: rgba(225, 29, 72, .26);
+  --text: #f6ecee; --text-2: #d8c4ca; --text-3: #b59aa2; --text-4: #7d636b; --msg-text: #efe0e4;
+  --gold: #d4af37;
+  --font-display: 'Spirit Serif', 'Noto Serif JP', 'Yu Mincho', Georgia, serif;
+}
+html[data-theme="crimson"] body {
+  background:
+    radial-gradient(1200px 700px at 85% 110%, rgba(225, 29, 72, .2), transparent 60%),
+    radial-gradient(900px 600px at -10% -10%, rgba(212, 175, 55, .1), transparent 60%),
+    linear-gradient(160deg, #150a0e, #0a0608 55%);
+}
+html[data-theme="crimson"] ::selection { background: rgba(225, 29, 72, .38); }
+html[data-theme="crimson"] ::-webkit-scrollbar-thumb { background-color: rgba(225, 29, 72, .22); }
+html[data-theme="crimson"] ::-webkit-scrollbar-thumb:hover { background-color: rgba(225, 29, 72, .38); }
+
+/* Durchsichtiger Hauptbereich, damit Verlauf, Uhr und Blüten durchscheinen */
+html[data-theme="crimson"] .app,
+html[data-theme="crimson"] .main-wrap,
+html[data-theme="crimson"] .main { background: transparent; }
+html[data-theme="crimson"] .titlebar { background: #0d0709; }
+html[data-theme="crimson"] .rail { background: rgba(10, 6, 8, .94); }
+html[data-theme="crimson"] .sidebar,
+html[data-theme="crimson"] .profile-panel { background: rgba(20, 9, 13, .84); backdrop-filter: blur(14px); --ring: #14090d; }
+html[data-theme="crimson"] .user-panel { background: rgba(13, 7, 9, .92); --ring: #0d0709; }
+html[data-theme="crimson"] .main { border-top-color: rgba(212, 175, 55, .12); }
+html[data-theme="crimson"] .main-wrap, html[data-theme="crimson"] .main { --ring: #150a0e; }
+
+/* Goldene Zierlinie mit Raute unter Seitenköpfen */
+html[data-theme="crimson"] .page-header { position: relative; border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, var(--gold), rgba(225, 29, 72, .7) 40%, transparent 85%) 1; box-shadow: none; }
+html[data-theme="crimson"] .page-header::after { content: ''; position: absolute; left: 12px; bottom: -5px; width: 8px; height: 8px; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 10px rgba(212, 175, 55, .4); pointer-events: none; }
+
+/* Überschriften in Spirit Serif */
+html[data-theme="crimson"] .page-header .ph-title,
+html[data-theme="crimson"] .chat-head-user .name,
+html[data-theme="crimson"] .chat-intro h2,
+html[data-theme="crimson"] .profile-card .pc-name,
+html[data-theme="crimson"] .settings-content h1,
+html[data-theme="crimson"] .settings-content h3,
+html[data-theme="crimson"] .modal-head h2,
+html[data-theme="crimson"] .account-card .ac-name,
+html[data-theme="crimson"] .admin-hero .ah-title,
+html[data-theme="crimson"] .add-friend h2,
+html[data-theme="crimson"] .empty-state h3,
+html[data-theme="crimson"] .incoming-call h3 { font-family: var(--font-display); letter-spacing: .05em; }
+html[data-theme="crimson"] .side-section,
+html[data-theme="crimson"] .list-title,
+html[data-theme="crimson"] .field-label,
+html[data-theme="crimson"] .settings-nav h5 { color: color-mix(in srgb, var(--gold) 70%, var(--text-3)); }
+html[data-theme="crimson"] .page-header .ph-title .ico { color: var(--gold); }
+
+/* Aktive Elemente leuchten karmesinrot, Rauten statt Balken */
+html[data-theme="crimson"] .side-item.active { background: linear-gradient(90deg, rgba(225, 29, 72, .2), rgba(225, 29, 72, .04)); box-shadow: inset 0 0 0 1px rgba(225, 29, 72, .18); }
+html[data-theme="crimson"] .tab.active { background: rgba(225, 29, 72, .18); box-shadow: inset 0 0 0 1px rgba(225, 29, 72, .28); }
+html[data-theme="crimson"] .rail-pill { background: var(--gold); box-shadow: 0 0 8px rgba(212, 175, 55, .6); }
+html[data-theme="crimson"] .rail-btn.home { color: var(--gold); }
+html[data-theme="crimson"] .settings-nav .nav-item.active { background: rgba(225, 29, 72, .16); color: var(--text); }
+html[data-theme="crimson"] .btn.primary, html[data-theme="crimson"] .btn.grad { box-shadow: 0 6px 22px rgba(225, 29, 72, .3); }
+html[data-theme="crimson"] .composer-box { background: rgba(31, 14, 20, .9); border-color: rgba(212, 175, 55, .1); }
+html[data-theme="crimson"] .composer-box:focus-within { border-color: rgba(225, 29, 72, .5); box-shadow: 0 0 0 3px rgba(225, 29, 72, .12); }
+html[data-theme="crimson"] .msg-row:hover { background: rgba(225, 29, 72, .05); }
+html[data-theme="crimson"] .day-divider::before, html[data-theme="crimson"] .day-divider::after { background: linear-gradient(90deg, transparent, rgba(212, 175, 55, .3), transparent); }
+html[data-theme="crimson"] .msg-author { text-shadow: 0 0 12px rgba(225, 29, 72, .25); }
+
+/* Ornament-Karten: Rauten an den Ecken (wie in Spirit Notes) */
+html[data-theme="crimson"] .settings-card,
+html[data-theme="crimson"] .friends-hint,
+html[data-theme="crimson"] .my-tag-card { position: relative; background-color: rgba(20, 9, 13, .82); border-color: rgba(212, 175, 55, .16); }
+html[data-theme="crimson"] .settings-card::before, html[data-theme="crimson"] .settings-card::after,
+html[data-theme="crimson"] .my-tag-card::before, html[data-theme="crimson"] .my-tag-card::after {
+  content: ''; position: absolute; width: 8px; height: 8px; border: 1px solid var(--gold); transform: rotate(45deg); background: var(--bg-0); opacity: .85; pointer-events: none;
+}
+html[data-theme="crimson"] .settings-card::before, html[data-theme="crimson"] .my-tag-card::before { top: -5px; left: 22px; }
+html[data-theme="crimson"] .settings-card::after, html[data-theme="crimson"] .my-tag-card::after { bottom: -5px; right: 22px; }
+html[data-theme="crimson"] .settings { background: linear-gradient(160deg, #150a0e, #0a0608 55%); }
+html[data-theme="crimson"] .settings-nav { background: rgba(13, 7, 9, .9); }
+html[data-theme="crimson"] .modal, html[data-theme="crimson"] .popover { border-color: rgba(212, 175, 55, .2); }
+html[data-theme="crimson"] .modal::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(212, 175, 55, .12); border-radius: 12px; pointer-events: none; }
+html[data-theme="crimson"] .modal { position: relative; }
+html[data-theme="crimson"] .call-panel { background: radial-gradient(800px 300px at 50% 0%, rgba(225, 29, 72, .2), transparent 70%), #080405; }
+html[data-theme="crimson"] .announcement { background: linear-gradient(90deg, rgba(225, 29, 72, .28), rgba(212, 175, 55, .08)); }
+
+/* Anmeldebildschirm in Rot & Gold */
+html[data-theme="crimson"] .auth { background: radial-gradient(1200px 700px at 20% 10%, #2a0a14 0%, transparent 60%), radial-gradient(900px 600px at 90% 90%, #2a1f05 0%, transparent 55%), #0a0608; }
+html[data-theme="crimson"] .auth-bg .b1 { background: #9f1239; }
+html[data-theme="crimson"] .auth-bg .b2 { background: #a16207; opacity: .4; }
+html[data-theme="crimson"] .auth-bg .b3 { background: #e11d48; }
+html[data-theme="crimson"] .auth-bg .node { box-shadow: 0 0 12px 3px rgba(212, 175, 55, .7); }
+
+/* Theme-Auswahl */
+.theme-card.special .theme-swatch::after { content: '✦'; position: absolute; left: 10px; top: 6px; color: #d4af37; font-size: 16px; text-shadow: 0 0 8px rgba(212, 175, 55, .6); }
+.theme-swatch span.second { right: 38px; }
+.theme-jp { margin-left: 6px; font-family: 'Spirit Serif', Georgia, serif; font-size: 11.5px; color: #d4af37; opacity: .85; letter-spacing: .1em; font-weight: 400; }
+
+@media (min-width: 1181px) {
+  #bg-motif { right: 120px; bottom: -330px; }
+}
+@media (max-width: 760px) {
+  #bg-motif { width: 520px; height: 520px; right: -170px; bottom: -170px; }
+}
+
 /* ================================================================ Web-App & Handy */
 html.web { --titlebar-h: 0px; }
 html.web .titlebar { display: none; }

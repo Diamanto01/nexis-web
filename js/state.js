@@ -91,6 +91,7 @@ const DEFAULT_PREFS = {
   chatBg: 'none',
   avatarShape: 'circle',
   reduceMotion: false,
+  themeEffects: true,
   soundStyle: 'classic',
   volume: 80,
   dismissedAnnouncement: '',

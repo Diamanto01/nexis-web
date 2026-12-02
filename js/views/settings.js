@@ -377,11 +377,18 @@ function renderAppearance(root) {
       sample,
       h('h3', null, 'Theme'),
       h('div', { class: 'theme-grid' }, THEMES.map((t) => h('button', {
-        class: `theme-card ${p.theme === t.id ? 'sel' : ''}`,
-        onClick: () => { setPref('theme', t.id); render(); },
+        class: `theme-card ${p.theme === t.id ? 'sel' : ''} ${t.effects ? 'special' : ''}`,
+        onClick: () => {
+          if (t.accent) setPref('uiAccent', t.accent);
+          else if (THEMES.find((x) => x.id === p.theme)?.accent === p.uiAccent) setPref('uiAccent', '#7c5cff');
+          setPref('theme', t.id);
+          render();
+        },
       },
-      h('div', { class: 'theme-swatch', style: { background: `linear-gradient(135deg, ${t.colors[0]} 0 50%, ${t.colors[1]} 50% 100%)` } }, h('span', { style: { background: t.colors[2] } })),
-      h('span', null, t.name)))),
+      h('div', { class: 'theme-swatch', style: { background: `linear-gradient(135deg, ${t.colors[0]} 0 50%, ${t.colors[1]} 50% 100%)` } },
+        h('span', { style: { background: t.colors[2] } }),
+        t.accent2 ? h('span', { class: 'second', style: { background: t.accent2 } }) : null),
+      h('span', null, t.name, t.jp ? h('span', { class: 'theme-jp' }, t.jp) : null)))),
       h('h3', null, 'App-Farbe'),
       h('div', { class: 'swatches' },
         UI_ACCENTS.map((c) => h('button', { class: `swatch ${p.uiAccent === c ? 'sel' : ''}`, style: { background: c }, title: c, onClick: () => { setPref('uiAccent', c); render(); } })),
@@ -415,7 +422,10 @@ function renderAppearance(root) {
           h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, `Lautstärke: ${p.volume}%`)),
           h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(p.volume), class: 'range', onChange: (e) => { setPref('volume', Number(e.target.value)); playMessageSound(); render(); } })),
         h('div', { class: 'setting-row' },
-          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Animationen reduzieren'), h('div', { class: 'sr-desc' }, 'Weniger Bewegung, z. B. bei Avatar-Effekten und Übergängen.')),
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Theme-Effekte'), h('div', { class: 'sr-desc' }, 'Drehende Uhr im Hintergrund und fallende Blütenblätter (bei Crimson Clock).')),
+          toggle(p.themeEffects !== false, (v) => setPref('themeEffects', v))),
+        h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Animationen reduzieren'), h('div', { class: 'sr-desc' }, 'Weniger Bewegung, z. B. bei Avatar-Effekten, Theme-Effekten und Übergängen.')),
           toggle(!!p.reduceMotion, (v) => setPref('reduceMotion', v)))),
       h('h3', null, 'Test-Buddy'),
       h('div', { class: 'settings-card' },

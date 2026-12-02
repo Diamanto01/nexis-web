@@ -1,9 +1,14 @@
 // Darstellung: Theme, App-Farbe, Schriftgröße, Dichte, Chat-Hintergrund, Avatar-Form, Animationen.
 import { api } from './api.js';
 import { state, isWeb } from './state.js';
+import { startThemeEffects, stopThemeEffects } from './theme-effects.js';
 
 export const THEMES = [
   { id: 'dark', name: 'Dunkel', colors: ['#08090d', '#13151d', '#7c5cff'] },
+  {
+    id: 'crimson', name: 'Crimson Clock', jp: '時の紅', colors: ['#0a0608', '#1f0e14', '#e11d48'],
+    accent: '#e11d48', accent2: '#d4af37', accent3: '#ff6b8b', effects: true,
+  },
   { id: 'midnight', name: 'Mitternacht (OLED)', colors: ['#000000', '#0a0a0d', '#7c5cff'] },
   { id: 'nebula', name: 'Nebula', colors: ['#0c0718', '#1a1030', '#c084fc'] },
   { id: 'ocean', name: 'Ozean', colors: ['#04121a', '#0b2230', '#22d3ee'] },
@@ -16,6 +21,7 @@ export const UI_ACCENTS = ['#7c5cff', '#6366f1', '#3b82f6', '#22d3ee', '#14b8a6'
 const TITLEBAR = {
   dark: ['#08090d', '#9a9eb6'], midnight: ['#000000', '#9a9eb6'], nebula: ['#0c0718', '#b9a8e6'],
   ocean: ['#04121a', '#9ac3d4'], forest: ['#06120c', '#9cc9b0'], light: ['#e9ebf1', '#3a3f55'],
+  crimson: ['#0d0709', '#e9cf7c'],
 };
 
 function hexToRgb(hex) {
@@ -39,14 +45,20 @@ export function applyAppearance() {
   root.classList.toggle('reduce-motion', !!p.reduceMotion);
   root.classList.toggle('web', isWeb);
 
+  const theme = THEMES.find((t) => t.id === root.dataset.theme) || THEMES[0];
   const accent = /^#[0-9a-f]{6}$/i.test(p.uiAccent || '') ? p.uiAccent : '#7c5cff';
+  const second = theme.accent2 || '#22d3ee';
   const [r, g, b] = hexToRgb(accent);
   root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-2', second);
   root.style.setProperty('--accent-hover', shade(accent, 0.86));
   root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, .16)`);
   root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
-  root.style.setProperty('--accent-grad', `linear-gradient(135deg, ${shade(accent, 1.25)} 0%, ${accent} 48%, #22d3ee 100%)`);
+  root.style.setProperty('--accent-grad', `linear-gradient(135deg, ${shade(accent, 1.25)} 0%, ${accent} 48%, ${second} 100%)`);
   root.style.setProperty('--chat-font', `${Math.max(12, Math.min(20, Number(p.fontSize) || 15))}px`);
+
+  if (theme.effects && !p.reduceMotion && p.themeEffects !== false) startThemeEffects({ accent, accent3: theme.accent3 || accent });
+  else stopThemeEffects();
 
   if (!isWeb && lastTheme !== root.dataset.theme) {
     lastTheme = root.dataset.theme;
@@ -68,6 +80,6 @@ export function applyDefaultAppearance() {
 }
 
 export function rememberAppearance() {
-  const { theme, uiAccent } = state.prefs;
-  localStorage.setItem('nexis.lastAppearance', JSON.stringify({ theme, uiAccent }));
+  const { theme, uiAccent, reduceMotion, themeEffects } = state.prefs;
+  localStorage.setItem('nexis.lastAppearance', JSON.stringify({ theme, uiAccent, reduceMotion, themeEffects }));
 }
