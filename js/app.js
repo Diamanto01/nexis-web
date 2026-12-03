@@ -6,6 +6,7 @@ import {
 } from './state.js';
 import { dmEntry, loadLatest, handleDmEvent, recompute, takePendingNotificationDm } from './dms.js';
 import { ensureBotWelcome, botDays, botDmId } from './bot.js';
+import { loadGroups, handleGroupEvent } from './groups.js';
 import { applyAppearance, applyDefaultAppearance, rememberAppearance } from './appearance.js';
 import { openDm } from './nav.js';
 import { toast } from './ui.js';
@@ -91,6 +92,8 @@ async function enterApp(me) {
       const e = dmEntry(d.dmId, d.otherId);
       e.days = d.days;
     }
+    // Gruppenchats
+    await loadGroups().catch((err) => console.warn('[nexis] Gruppen', err));
     // Test-Buddy Nexi: lokaler Chat
     ensureBotWelcome();
     const botEntry = dmEntry(botDmId(), BOT_ID);
@@ -188,6 +191,9 @@ onEvent(async (channel, d) => {
       break;
     case 'admin':
       await loadAdminInfo();
+      break;
+    case 'group':
+      await handleGroupEvent(d);
       break;
     case 'notification-click': {
       const dmId = takePendingNotificationDm();

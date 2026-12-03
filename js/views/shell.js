@@ -12,6 +12,7 @@ import { renderFriends } from './friends.js';
 import { renderChat } from './chat.js';
 import { openSettings } from './settings.js';
 import { openSwitcher } from './switcher.js';
+import { groupName, groupIcon, openCreateGroup } from '../groups.js';
 import { openScreenPicker } from './callui.js';
 
 export function renderShell(root, { onLogout }) {
@@ -43,7 +44,7 @@ export function renderShell(root, { onLogout }) {
 
   // ---------------------------------------------------------- Sortierte DM-Liste
   const visibleDms = () => [...state.dms.values()]
-    .filter((e) => (e.days.length || e.pending.length || (state.view.name === 'dm' && state.view.dmId === e.dmId))
+    .filter((e) => (e.days.length || e.pending.length || e.group || (state.view.name === 'dm' && state.view.dmId === e.dmId))
       && (!state.prefs.hiddenDMs.includes(e.dmId) || e.unread || (state.view.name === 'dm' && state.view.dmId === e.dmId)))
     .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0) || (b.days[b.days.length - 1] || '').localeCompare(a.days[a.days.length - 1] || ''));
 
@@ -60,7 +61,7 @@ export function renderShell(root, { onLogout }) {
       unreadDms.length ? h('div', { class: 'rail-sep' }) : null,
       unreadDms.map((e) => h('div', { class: `rail-item unread ${state.view.dmId === e.dmId ? 'active' : ''}` },
         h('span', { class: 'rail-pill' }),
-        h('button', { class: 'rail-btn', title: displayName(state.users.get(e.otherId)), onClick: () => openDm(e.dmId) }, avatar(e.otherId)),
+        h('button', { class: 'rail-btn', title: e.group ? groupName(e) : displayName(state.users.get(e.otherId)), onClick: () => openDm(e.dmId) }, e.group ? groupIcon(e, 48) : avatar(e.otherId)),
         h('span', { class: 'badge rail-badge' }, e.unread > 99 ? '99+' : e.unread))),
       h('div', { class: 'rail-sep' }),
       h('div', { class: 'rail-item' },
@@ -77,18 +78,25 @@ export function renderShell(root, { onLogout }) {
       h('button', { class: `side-item ${friendsActive ? 'active' : ''}`, onClick: () => openFriends() },
         icon('users'), 'Freunde', pending ? h('span', { class: 'badge' }, pending) : null),
       h('div', { class: 'side-section' }, 'Direktnachrichten',
-        iconBtn('plus', { title: 'Neue Direktnachricht', onClick: openSwitcher })),
+        iconBtn('plus', {
+          title: 'Neue Unterhaltung',
+          onClick: (ev) => menu(ev.currentTarget, [
+            { label: 'Neue Direktnachricht', icon: 'message', desc: 'Mit einem Freund schreiben', onClick: openSwitcher },
+            { label: 'Neue Gruppe', icon: 'users', desc: 'Mit bis zu 9 Freunden', onClick: () => openCreateGroup() },
+          ], { placement: 'bottom' }),
+        })),
       dms.length ? dms.map((e) => {
         const active = state.view.name === 'dm' && state.view.dmId === e.dmId;
         const u = state.users.get(e.otherId);
-        const sub = e.last ? `${e.last.author === state.me.id ? 'Du: ' : ''}${previewText(e.last)}` : '';
+        const who = !e.last || e.last.type === 'system' ? '' : (e.last.author === state.me.id ? 'Du: ' : (e.group ? `${displayName(state.users.get(e.last.author))}: ` : ''));
+        const sub = e.last ? `${who}${previewText(e.last)}` : (e.group ? `${e.meta?.members.length || 0} Mitglieder` : '');
         return h('div', {
           class: `side-item dm-item ${active ? 'active' : ''} ${e.unread ? 'unread' : ''}`,
           role: 'button',
           onClick: () => openDm(e.dmId),
         },
-        avatar(e.otherId, { status: true }),
-        h('div', { class: 'dm-text' }, h('span', { class: 'dm-name', 'data-name-id': e.otherId }, displayName(u)), sub ? h('span', { class: 'dm-sub' }, sub) : null),
+        e.group ? groupIcon(e, 34) : avatar(e.otherId, { status: true }),
+        h('div', { class: 'dm-text' }, e.group ? h('span', { class: 'dm-name' }, groupName(e)) : h('span', { class: 'dm-name', 'data-name-id': e.otherId }, displayName(u)), sub ? h('span', { class: 'dm-sub' }, sub) : null),
         e.unread ? h('span', { class: 'badge' }, e.unread > 99 ? '99+' : e.unread) : null,
         iconBtn('x', {
           title: 'Direktnachricht schließen',
@@ -194,6 +202,7 @@ export function renderShell(root, { onLogout }) {
     on('unread', () => { renderSidebar(); renderRail(); }),
     on('social', () => { renderSidebar(); renderRail(); }),
     on('users', () => { renderSidebar(); renderRail(); }),
+    on('group', () => { renderSidebar(); renderRail(); }),
     on('user', (id) => { if (id === state.me.id) renderUserPanel(); }),
     on('call', () => { renderVoice(); renderUserPanel(); }),
     on('prefs', (k) => { if (k === 'selfMute' || k === 'selfDeaf' || k === 'status') renderUserPanel(); }),

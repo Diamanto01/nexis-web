@@ -3,14 +3,17 @@ import { api } from './api.js';
 import { state, emit, savePrefs, displayName, ensureUsers, isBot } from './state.js';
 import * as sounds from './sounds.js';
 import { botDay } from './bot.js';
+import { groupName, systemPreview } from './groups.js';
 
 export const dmIdFor = (a, b) => [a, b].sort().join('_');
+export const isGroupId = (id) => /^g[a-z0-9]{6,32}$/.test(id || '');
 
 export function dmEntry(dmId, otherId) {
   let e = state.dms.get(dmId);
   if (!e) {
-    if (!otherId) otherId = dmId.split('_').find((x) => x !== state.me.id) || state.me.id;
-    e = { dmId, otherId, days: [], loaded: new Map(), pending: [], last: null, lastTs: 0, unread: 0, firstUnreadTs: 0 };
+    const group = isGroupId(dmId);
+    if (!otherId && !group) otherId = dmId.split('_').find((x) => x !== state.me.id) || state.me.id;
+    e = { dmId, otherId: group ? null : otherId, group, meta: null, days: [], loaded: new Map(), pending: [], last: null, lastTs: 0, unread: 0, firstUnreadTs: 0 };
     state.dms.set(dmId, e);
   }
   return e;
@@ -84,6 +87,7 @@ export function unhide(dmId) {
 
 export function previewText(m) {
   if (!m) return '';
+  if (m.type === 'system') return systemPreview(m);
   if (m.type === 'call') return m.call?.status === 'ended' ? '📞 Anruf' : '📞 Verpasster Anruf';
   if (m.attachment && !m.content) return m.attachment.type?.startsWith('image/') ? '🖼️ Bild' : `📎 ${m.attachment.name}`;
   return m.content.replace(/```[\s\S]*?```/g, '[Code]').replace(/(\*\*|__|~~|\|\||`)/g, '').replace(/\s+/g, ' ').slice(0, 80);
@@ -103,8 +107,9 @@ export async function handleDmEvent(d) {
   const ids = new Set(d.messages.map((m) => m.id));
   e.pending = e.pending.filter((p) => !p.realId || !ids.has(p.realId));
   recompute(e);
-  if (!isBot(e.otherId)) await ensureUsers([e.otherId]);
-  const fresh = d.messages.filter((m) => m.author !== state.me.id && m.ts > prevLastTs && m.ts > (state.prefs.lastRead[e.dmId] || 0));
+  if (e.group) await ensureUsers([...new Set(d.messages.map((m) => m.author))]);
+  else if (!isBot(e.otherId)) await ensureUsers([e.otherId]);
+  const fresh = d.messages.filter((m) => m.author !== state.me.id && m.type !== 'system' && m.ts > prevLastTs && m.ts > (state.prefs.lastRead[e.dmId] || 0));
   if (fresh.length) {
     unhide(e.dmId);
     if (isViewing(e.dmId)) markRead(e);
@@ -121,7 +126,9 @@ function notifyIncoming(e, m) {
   if (state.prefs.notifications && !document.hasFocus()) {
     const author = displayName(state.users.get(m.author));
     pendingNotificationDm = e.dmId;
-    api('win.notify', { title: author, body: previewText(m) || 'Neue Nachricht' }).catch(() => {});
+    const title = e.group ? groupName(e) : author;
+    const body = `${e.group ? `${author}: ` : ''}${previewText(m) || 'Neue Nachricht'}`;
+    api('win.notify', { title, body }).catch(() => {});
   }
 }
 

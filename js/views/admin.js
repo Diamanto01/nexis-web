@@ -21,6 +21,7 @@ export function renderAdmin(root) {
   const load = async () => {
     try {
       data = await api('admin.overview');
+      data.ice = await api('admin.ice').catch(() => []);
       for (const u of data.users) if (!state.users.has(u.id)) state.users.set(u.id, u);
       if (alive) render();
     } catch (e) {
@@ -115,6 +116,59 @@ export function renderAdmin(root) {
         cur ? h('span', { class: 'muted', style: { fontSize: '12.5px' } }, `Aktiv seit ${relTime(cur.at)}`) : null));
   };
 
+  // ---------------------------------------------------------- Anruf-Relay (TURN)
+  const testRelay = async (servers) => {
+    const pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: 'relay' });
+    pc.createDataChannel('test');
+    let relay = false;
+    pc.onicecandidate = (e) => { if (e.candidate && / typ relay/.test(e.candidate.candidate)) relay = true; };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((r) => {
+      const t = setTimeout(r, 8000);
+      pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } };
+    });
+    pc.close();
+    return relay;
+  };
+
+  const renderRelay = () => {
+    const cur = data.ice || [];
+    const first = cur[0] || {};
+    const urls = h('input', { class: 'input', placeholder: 'turn:relay.example.com:3478, turns:relay.example.com:443?transport=tcp', value: (first.urls || []).join(', '), spellcheck: 'false' });
+    const user = h('input', { class: 'input', placeholder: 'Benutzername', value: first.username || '', spellcheck: 'false', autocomplete: 'off' });
+    const pass = h('input', { class: 'input', type: 'password', placeholder: 'Passwort / Credential', value: first.credential || '', autocomplete: 'off' });
+    const out = h('div', { class: 'invite-out' });
+    const servers = () => [{ urls: urls.value.split(/[\s,]+/).filter(Boolean), username: user.value.trim(), credential: pass.value }];
+    return h('div', null,
+      h('h3', null, '📞 Anruf-Relay (TURN)'),
+      h('div', { class: 'settings-card' },
+        h('p', { class: 'muted', style: { margin: '0 0 12px', fontSize: '13.5px' } },
+          'Wenn Anrufe zwischen zwei Geräten im selben WLAN oder Hotspot scheitern, hilft ein Relay-Server: Er leitet Ton und Bild weiter, wenn keine direkte Verbindung möglich ist (der Inhalt bleibt verschlüsselt). Kostenlose TURN-Zugänge gibt es z. B. bei Metered oder ExpressTURN – einfach die Daten von dort hier eintragen. Gilt sofort für alle Geräte.'),
+        cur.length ? h('div', { class: 'add-msg ok', style: { margin: '0 0 12px' } }, '✔ Ein Relay-Server ist eingerichtet.') : null,
+        h('div', { class: 'field' }, h('label', { class: 'field-label' }, 'Server-Adresse(n)'), urls),
+        h('div', { class: 'row', style: { alignItems: 'flex-start' } },
+          h('div', { class: 'field grow' }, h('label', { class: 'field-label' }, 'Benutzername'), user),
+          h('div', { class: 'field grow' }, h('label', { class: 'field-label' }, 'Passwort'), pass)),
+        h('div', { class: 'row wrap' },
+          h('button', {
+            class: 'btn sm',
+            onClick: async (e) => {
+              const btn = e.currentTarget;
+              btn.disabled = true;
+              out.replaceChildren(h('span', { class: 'muted' }, 'Teste Relay-Server … (bis zu 8 Sekunden)'));
+              try {
+                const ok = await testRelay(servers());
+                out.replaceChildren(h('div', { class: `add-msg ${ok ? 'ok' : 'err'}` }, ok ? '✔ Relay funktioniert – Anrufe klappen jetzt auch über schwierige Netzwerke.' : '✗ Keine Relay-Verbindung. Adresse, Benutzername oder Passwort stimmen nicht (oder der Server ist nicht erreichbar).'));
+              } catch (err) {
+                out.replaceChildren(h('div', { class: 'add-msg err' }, `✗ ${err.message}`));
+              } finally { btn.disabled = false; }
+            },
+          }, icon('wave'), 'Testen'),
+          h('button', { class: 'btn primary sm', onClick: () => act(() => api('admin.setIce', servers()), 'Relay-Server gespeichert – gilt ab dem nächsten Anruf.') }, 'Speichern'),
+          cur.length ? h('button', { class: 'btn ghost sm', onClick: () => act(() => api('admin.setIce', []), 'Relay-Server entfernt.') }, 'Entfernen') : null),
+        out));
+  };
+
   const renderInvite = () => {
     if (state.info?.backend === 'demo' || state.info?.backend === 'local') return null;
     const out = h('div', { class: 'invite-out' });
@@ -169,6 +223,7 @@ export function renderAdmin(root) {
         statCard('Gerade online', s.online, 'wave', 'green'),
         statCard('Nachrichten heute', s.messagesToday, 'message'),
         statCard('Chats', s.dms, 'at'),
+        statCard('Gruppen', s.groups || 0, 'users'),
         statCard('Anhänge', s.attachments, 'image'),
         statCard('Gesperrt', s.banned, 'lock', s.banned ? 'red' : ''),
         statCard('Dateien im Repo', s.files, 'github'),
@@ -179,6 +234,7 @@ export function renderAdmin(root) {
       h('div', { class: 'row wrap', style: { marginBottom: '10px' } }, filterChip('all', 'Alle'), filterChip('online', 'Online'), filterChip('admins', 'Admins'), filterChip('banned', 'Gesperrt')),
       search,
       list,
+      renderRelay(),
       renderInvite());
     renderList();
   };

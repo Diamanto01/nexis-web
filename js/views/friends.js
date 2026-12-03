@@ -8,6 +8,7 @@ import { toast, menu, confirmModal } from '../ui.js';
 import { openDmWith, navigate } from '../nav.js';
 import { startCall } from '../call.js';
 import { openProfilePop } from './profile.js';
+import { openCreateGroup } from '../groups.js';
 
 const EMPTY_ART = `<svg viewBox="0 0 220 150" fill="none" xmlns="http://www.w3.org/2000/svg">
   <ellipse cx="110" cy="132" rx="80" ry="10" fill="rgba(255,255,255,.04)"/>
@@ -39,7 +40,9 @@ export function renderFriends(container, initialTab = 'online') {
         tabBtn('online', 'Online'),
         tabBtn('all', 'Alle'),
         tabBtn('pending', 'Ausstehend', pending ? h('span', { class: 'badge' }, pending) : null),
-        tabBtn('add', 'Freund hinzufügen')));
+        tabBtn('add', 'Freund hinzufügen')),
+      h('div', { class: 'ph-actions' },
+        h('button', { class: 'btn sm new-group-btn', title: 'Gruppenchat mit Freunden erstellen', onClick: () => openCreateGroup() }, icon('users'), h('span', null, 'Neue Gruppe'))));
   };
 
   const friendRow = (id, { sub, actions }) => {

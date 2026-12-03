@@ -8,6 +8,9 @@ import {
 } from '../state.js';
 import { botSend, botEdit, botDelete } from '../bot.js';
 import {
+  groupName, groupIcon, memberPanel, openMembersModal, openAddMembers, groupMenu, systemText,
+} from '../groups.js';
+import {
   dmEntry, allMessages, loadLatest, loadOlder, hasOlder, markRead, recompute,
 } from '../dms.js';
 import { renderMarkdown, isEmojiOnly, handleRichClick, EMOJIS } from '../markdown.js';
@@ -46,7 +49,10 @@ function openLightbox(src, att) {
 export function renderChat(container, dmId) {
   const e = dmEntry(dmId);
   const otherId = e.otherId;
+  const group = !!e.group;
   const me = state.me.id;
+  const convTitle = () => (group ? groupName(e) : displayName(state.users.get(otherId)));
+  const narrow = () => window.innerWidth <= 1180;
   let editingId = null;
   let deferredRender = false;
   let loadingOlder = false;
@@ -54,17 +60,21 @@ export function renderChat(container, dmId) {
   let initialUnreadTs = e.firstUnreadTs;
 
   // ---------------------------------------------------------- Gerüst
-  const headUser = h('div', { class: 'chat-head-user', onClick: (ev) => openProfilePop(otherId, ev.currentTarget, 'bottom') });
+  const showMembers = () => { if (narrow()) openMembersModal(e); else { setPref('profilePanel', !state.prefs.profilePanel); renderProfilePanel(); } };
+  const headUser = h('div', { class: 'chat-head-user', onClick: (ev) => (group ? showMembers() : openProfilePop(otherId, ev.currentTarget, 'bottom')) });
   const headStatus = h('div', { class: 'chat-head-status' });
-  const profileToggle = iconBtn('profile', { title: 'Profil anzeigen', onClick: () => { setPref('profilePanel', !state.prefs.profilePanel); renderProfilePanel(); } });
+  const profileToggle = group
+    ? iconBtn('users', { title: 'Mitgliederliste', onClick: showMembers })
+    : iconBtn('profile', { title: 'Profil anzeigen', onClick: () => { setPref('profilePanel', !state.prefs.profilePanel); renderProfilePanel(); } });
   const header = h('div', { class: 'page-header' },
     headUser,
     h('div', { class: 'ph-divider' }),
     headStatus,
     h('div', { class: 'ph-actions' },
-      iconBtn('phone', { title: 'Sprachanruf starten', onClick: () => startCall(otherId) }),
-      iconBtn('video', { title: 'Videoanruf starten', onClick: () => startCall(otherId, { video: true }) }),
-      profileToggle));
+      group ? iconBtn('userPlus', { title: 'Freunde hinzufügen', onClick: () => openAddMembers(e) }) : iconBtn('phone', { title: 'Sprachanruf starten', onClick: () => startCall(otherId) }),
+      group ? null : iconBtn('video', { title: 'Videoanruf starten', onClick: () => startCall(otherId, { video: true }) }),
+      profileToggle,
+      group ? iconBtn('more', { title: 'Gruppen-Optionen', onClick: (ev) => groupMenu(ev.currentTarget, e) }) : null));
 
   const callSlot = h('div');
   const messagesEl = h('div', { class: 'chat-messages' });
@@ -76,6 +86,14 @@ export function renderChat(container, dmId) {
   container.replaceChildren(h('div', { class: 'chat' }, header, h('div', { class: 'chat-content' }, mainCol, profilePanel)));
 
   const renderHeader = () => {
+    if (group) {
+      const members = e.meta?.members || [];
+      const online = members.filter((id) => id !== me && effectiveStatus(id) !== 'offline').length;
+      headUser.replaceChildren(groupIcon(e, 28), h('span', { class: 'name' }, groupName(e)));
+      headStatus.replaceChildren(`${members.length} Mitglieder${online ? ` · ${online} online` : ''}`);
+      profileToggle.classList.toggle('active', !!state.prefs.profilePanel);
+      return;
+    }
     const u = state.users.get(otherId);
     headUser.replaceChildren(h('span', { class: 'at' }, '@'), avatar(otherId, { status: true }), h('span', { class: 'name', 'data-name-id': otherId }, displayName(u)));
     const st = effectiveStatus(otherId);
@@ -89,7 +107,7 @@ export function renderChat(container, dmId) {
   const renderProfilePanel = () => {
     profilePanel.classList.toggle('hidden', !state.prefs.profilePanel);
     profileToggle.classList.toggle('active', !!state.prefs.profilePanel);
-    if (state.prefs.profilePanel) profilePanel.replaceChildren(profileCard(otherId));
+    if (state.prefs.profilePanel) profilePanel.replaceChildren(group ? (e.meta ? memberPanel(e) : '') : profileCard(otherId));
   };
 
   // ---------------------------------------------------------- Nachrichten
@@ -157,10 +175,19 @@ export function renderChat(container, dmId) {
 
     if (hasOlder(e)) frag.append(h('div', { class: 'load-older' }, spinner(), 'Ältere Nachrichten werden geladen…'));
     else {
+      if (group) {
+        frag.append(h('div', { class: 'chat-intro' },
+          groupIcon(e, 84),
+          h('h2', null, groupName(e)),
+          h('p', null, 'Willkommen in eurer Gruppe! ', h('b', null, `${e.meta?.members.length || 0} Mitglieder`), ' können hier schreiben und Bilder teilen. Alles wird in deinem GitHub-Repo gespeichert.'),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn sm', onClick: () => openAddMembers(e) }, icon('userPlus'), 'Freunde hinzufügen'),
+            h('button', { class: 'btn sm', onClick: () => openMembersModal(e) }, icon('users'), 'Mitglieder'))));
+      }
       const u = state.users.get(otherId);
       const isFriend = state.social.friends.includes(otherId);
       const bot = isBot(otherId);
-      frag.append(h('div', { class: 'chat-intro' },
+      if (!group) frag.append(h('div', { class: 'chat-intro' },
         avatar(otherId),
         h('h2', null, displayName(u), ' ', roleBadge(otherId)),
         h('div', { class: 'handle' }, u ? `${u.username}#${u.tag}` : ''),
@@ -189,6 +216,12 @@ export function renderChat(container, dmId) {
         prev = null;
       }
       if (m.type === 'call') { frag.append(callRow(m)); prev = null; continue; }
+      if (m.type === 'system') {
+        const st = systemText(m);
+        frag.append(h('div', { class: 'msg-system' }, h('span', { class: 'sys-ico group' }, icon(st.ico)), h('span', null, st.text), h('span', { class: 'msg-time' }, fmtStamp(m.ts))));
+        prev = null;
+        continue;
+      }
       const first = !prev || prev.author !== m.author || m.ts - prev.ts > GROUP_GAP || prev.type === 'call';
       const u = state.users.get(m.author);
       const row = h('div', { class: `msg-row ${first ? 'first' : ''} ${m.pending ? 'pending' : ''} ${m.failed ? 'failed' : ''}`, 'data-id': m.id },
@@ -312,7 +345,7 @@ export function renderChat(container, dmId) {
       if (isBot(otherId)) r = botSend({ content: payload.content, attachment: a });
       else {
         if (a) payload.attachment = { name: a.name, type: a.type, data: a.dataUrl.split(',')[1], width: a.width, height: a.height };
-        r = await api('dms.send', otherId, payload);
+        r = group ? await api('dms.sendTo', dmId, payload) : await api('dms.send', otherId, payload);
       }
       temp.realId = r.message.id;
       const arr = e.loaded.get(r.day) || [];
@@ -334,8 +367,7 @@ export function renderChat(container, dmId) {
   const retry = (m) => send(null, null, m);
 
   const renderComposer = () => {
-    const u = state.users.get(otherId);
-    const ta = h('textarea', { rows: '1', placeholder: `Nachricht an @${displayName(u)}`, maxlength: String(MAX_LEN + 500), spellcheck: 'true' });
+    const ta = h('textarea', { rows: '1', placeholder: group ? `Nachricht an ${convTitle()}` : `Nachricht an @${convTitle()}`, maxlength: String(MAX_LEN + 500), spellcheck: 'true' });
     taMain = ta;
     const counter = h('div', { class: 'composer-count hidden' });
     const fileInput = h('input', { type: 'file', class: 'hidden', onChange: () => { if (fileInput.files[0]) setAttachment(fileInput.files[0]); fileInput.value = ''; } });
@@ -433,7 +465,7 @@ export function renderChat(container, dmId) {
     if (![...(ev.dataTransfer?.types || [])].includes('Files')) return;
     dragDepth++;
     if (!dropOverlay) {
-      dropOverlay = h('div', { class: 'drop-overlay' }, h('div', { class: 'drop-card' }, icon('image'), h('h3', null, `Hochladen zu @${displayName(state.users.get(otherId))}`), h('p', null, 'Bilder und Dateien bis 8 MB')));
+      dropOverlay = h('div', { class: 'drop-overlay' }, h('div', { class: 'drop-card' }, icon('image'), h('h3', null, `Hochladen zu ${group ? '' : '@'}${convTitle()}`), h('p', null, 'Bilder und Dateien bis 8 MB')));
       mainCol.append(dropOverlay);
     }
   });
@@ -452,7 +484,7 @@ export function renderChat(container, dmId) {
   let callCleanup = null;
   const renderCall = () => {
     const c = getCall();
-    const active = c && c.peerId === otherId;
+    const active = !group && c && c.peerId === otherId;
     if (active && !callCleanup) callCleanup = renderCallPanel(callSlot, otherId);
     else if (!active && callCleanup) { callCleanup(); callCleanup = null; callSlot.replaceChildren(); }
   };
@@ -462,7 +494,7 @@ export function renderChat(container, dmId) {
   renderProfilePanel();
   renderComposer();
   renderCall();
-  ensureUsers([otherId]).then(() => { renderHeader(); renderMessages('bottom'); });
+  ensureUsers(group ? (e.meta?.members || []) : [otherId]).then(() => { renderHeader(); renderProfilePanel(); renderMessages('bottom'); });
   renderMessages('bottom');
 
   (async () => {
@@ -481,7 +513,8 @@ export function renderChat(container, dmId) {
 
   const offs = [
     on('dm', (id) => { if (id === dmId) { renderMessages(); if (document.hasFocus()) markRead(e); } }),
-    on('user', (id) => { if (id === otherId) { renderHeader(); renderProfilePanel(); } }),
+    on('user', (id) => { if (id === otherId || (group && e.meta?.members.includes(id))) { renderHeader(); renderProfilePanel(); } }),
+    on('group', (gid) => { if (gid === dmId) { renderHeader(); renderProfilePanel(); ensureUsers(e.meta?.members || []).then(() => renderMessages()); } }),
     on('users', () => { renderHeader(); }),
     on('social', () => { renderProfilePanel(); }),
     on('presence', () => renderHeader()),

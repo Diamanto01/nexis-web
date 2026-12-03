@@ -221,6 +221,61 @@ html[data-theme="light"] .role-badge.admin { color: var(--accent); }
 .lvl-danger.sel { border-color: var(--red); background: rgba(255, 77, 109, .14); }
 .invite-out { margin-top: 10px; }
 
+/* ================================================================ Gruppenchats */
+.group-icon {
+  flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 32%;
+  background: linear-gradient(135deg, var(--accent-c, #7c5cff), color-mix(in srgb, var(--accent-c, #7c5cff) 45%, #0b0c10));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+  line-height: 1;
+  user-select: none;
+}
+.rail-btn .group-icon { transition: border-radius .2s; border-radius: 50%; }
+.rail-btn:hover .group-icon, .rail-item.active .rail-btn .group-icon { border-radius: 16px; }
+.chat-head-user .group-icon { border-radius: 30%; }
+.msg-system .sys-ico.group { background: rgba(var(--accent-rgb), .14); color: var(--accent); }
+.new-group-btn .ico { width: 16px; height: 16px; }
+
+.pick-count { font-size: 12px; color: var(--text-3); margin: 8px 2px 6px; }
+.pick-list { max-height: 280px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-1); --ring: var(--bg-1); }
+.pick-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); transition: background .1s; }
+.pick-item:last-child { border-bottom: 0; }
+.pick-item:hover { background: rgba(255, 255, 255, .04); }
+.pick-item.sel { background: var(--accent-soft); }
+.pick-item .pi-name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-check { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--text-4); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.pick-item.sel .pick-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pick-check .ico { width: 14px; height: 14px; }
+.icon-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.icon-pick button { width: 40px; height: 40px; border-radius: 12px; font-size: 21px; background: var(--bg-3); border: 2px solid transparent; transition: transform .1s; }
+.icon-pick button:hover { transform: scale(1.08); }
+.icon-pick button.sel { border-color: var(--accent); background: var(--accent-soft); }
+
+.group-panel { padding-bottom: 8px; --ring: var(--bg-1); }
+.group-panel .gp-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 26px 16px 8px; }
+.group-panel .gp-name { font-size: 19px; font-weight: 700; font-family: var(--font-display); word-break: break-word; }
+.group-panel .gp-actions { display: flex; gap: 8px; justify-content: center; padding: 6px 16px 0; }
+.member-list { padding: 0 8px; }
+.member-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; transition: background .1s; }
+.member-row:hover { background: rgba(255, 255, 255, .05); --ring: #1b1e28; }
+.member-row .mr-text { flex: 1; min-width: 0; }
+.member-row .mr-name { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member-row .mr-crown { margin-left: 6px; font-size: 13px; }
+.member-row .mr-sub { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member-row .mr-remove { opacity: 0; width: 28px; height: 28px; }
+.member-row:hover .mr-remove { opacity: 1; }
+.member-row .mr-remove:hover { color: var(--red); }
+.danger-text { color: #ff8da2 !important; }
+.members-modal .modal-body { padding: 0 0 8px; }
+.members-modal .group-panel .gp-head { padding-top: 6px; }
+html[data-theme="light"] .member-row:hover, html[data-theme="light"] .pick-item:hover { background: rgba(0, 0, 0, .04); }
+
+@media (max-width: 760px) {
+  .new-group-btn span:last-child { display: none; }
+  .new-group-btn { padding: 0 9px; }
+}
+
 /* ================================================================ Crimson Clock (aus Spirit Notes) */
 @font-face { font-family: 'Spirit Serif'; src: url('../assets/fonts/SpiritSerif-Regular.woff') format('woff'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Spirit Serif'; src: url('../assets/fonts/SpiritSerif-Bold.woff') format('woff'); font-weight: 600 900; font-display: swap; }

@@ -18,7 +18,7 @@ const KINDS = ['audio', 'cam', 'screen'];
 
 let cur = null;
 let ringing = null;
-let iceServers = null;
+let relayConfigured = false;
 
 const audioEl = new Audio();
 audioEl.autoplay = true;
@@ -43,12 +43,14 @@ export const getCall = () => cur;
 export const getRinging = () => ringing;
 const changed = () => emit('call');
 
+// Bei jedem Anruf frisch holen: ein Admin kann jederzeit einen Relay-Server (TURN) eintragen.
 async function getIce() {
-  if (!iceServers) iceServers = (await api('calls.config')).iceServers;
-  return iceServers;
+  const cfg = await api('calls.config');
+  relayConfigured = !!cfg.relay;
+  return cfg.iceServers;
 }
 
-function waitIce(pc, ms = 4000) {
+function waitIce(pc, ms = relayConfigured ? 6000 : 4000) {
   return new Promise((resolve) => {
     if (pc.iceGatheringState === 'complete') { resolve(); return; }
     const done = () => { clearTimeout(t); pc.removeEventListener('icegatheringstatechange', check); resolve(); };
@@ -176,7 +178,7 @@ async function setupPeer(c) {
     if (cur !== c) return;
     const s = pc.connectionState;
     if (s === 'connected') onConnected(c);
-    else if (s === 'failed') endCall('failed');
+    else if (s === 'failed') failCall(c);
     else if (s === 'disconnected') {
       clearTimeout(c.lostTimer);
       c.lostTimer = setTimeout(() => { if (cur === c && pc.connectionState !== 'connected') endCall('lost'); }, 10000);
@@ -353,7 +355,7 @@ export async function acceptCall({ video = false } = {}) {
     await waitIce(pc);
     if (cur !== c) return;
     await api('calls.update', c.path, { status: 'accepted', answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
-    c.timers.push(setTimeout(() => { if (cur === c && c.status !== 'connected') endCall('failed'); }, CONNECT_TIMEOUT));
+    c.timers.push(setTimeout(() => { if (cur === c && c.status !== 'connected') failCall(c); }, CONNECT_TIMEOUT));
   } catch (err) {
     console.error(err);
     toast(`Anruf konnte nicht angenommen werden: ${err.message}`, 'error');
@@ -383,7 +385,29 @@ const END_TEXT = {
   lost: 'Verbindung verloren.',
 };
 
-export function endCall(reason = 'local') {
+/** Verbindung kam nicht zustande: Ursache aus den ICE-Statistiken ableiten und verständlich melden. */
+async function failCall(c) {
+  if (cur !== c) return;
+  let msg = END_TEXT.failed;
+  try {
+    const stats = await c.pc.getStats();
+    const local = new Set();
+    const remote = new Set();
+    stats.forEach((s) => {
+      if (s.type === 'local-candidate') local.add(s.candidateType);
+      if (s.type === 'remote-candidate') remote.add(s.candidateType);
+    });
+    console.warn('[nexis] Anruf fehlgeschlagen – Kandidaten lokal:', [...local], 'Gegenseite:', [...remote]);
+    if (local.has('relay') || remote.has('relay')) {
+      msg = 'Verbindung fehlgeschlagen – auch über den Relay-Server (TURN). Bitte die Zugangsdaten im Admin-Bereich prüfen.';
+    } else {
+      msg = 'Keine direkte Verbindung möglich. Sind beide Geräte im selben WLAN oder Hotspot? Viele Router blockieren das. Lösung: Ein Admin trägt unter Einstellungen → Admin-Bereich → „Anruf-Relay“ einen TURN-Server ein.';
+    }
+  } catch { /* Standardtext */ }
+  if (cur === c) endCall('failed', msg);
+}
+
+export function endCall(reason = 'local', detail = null) {
   const c = cur;
   if (!c) return;
   cur = null;
@@ -423,7 +447,7 @@ export function endCall(reason = 'local') {
   }
 
   if (c.startedAt) sounds.leave();
-  if (END_TEXT[reason]) toast(END_TEXT[reason], ['failed', 'lost'].includes(reason) ? 'error' : 'info', 5000);
+  if (detail || END_TEXT[reason]) toast(detail || END_TEXT[reason], ['failed', 'lost'].includes(reason) ? 'error' : 'info', detail ? 12000 : 5000);
   changed();
 }
 
@@ -463,8 +487,8 @@ export async function onSignal(d) {
       sounds.stopRingback();
       c.status = 'connecting';
       changed();
-      try { await c.pc.setRemoteDescription(d.answer); } catch (e) { console.error(e); endCall('failed'); return; }
-      c.timers.push(setTimeout(() => { if (cur === c && c.status !== 'connected') endCall('failed'); }, CONNECT_TIMEOUT));
+      try { await c.pc.setRemoteDescription(d.answer); } catch (e) { console.error(e); failCall(c); return; }
+      c.timers.push(setTimeout(() => { if (cur === c && c.status !== 'connected') failCall(c); }, CONNECT_TIMEOUT));
     } else if (d.status === 'declined') endCall('declined');
     else if (d.status === 'busy') endCall('busy');
     else if (d.status === 'ended') endCall('remote');
