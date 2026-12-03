@@ -2,7 +2,7 @@
 import { api, onEvent } from './api.js';
 import { h } from './dom.js';
 import {
-  state, emit, on, loadPrefs, ensureUsers, refreshPresence, setUser, invalidateAvatar, refreshBindings, BOT_ID, BOT_USER,
+  state, emit, on, loadPrefs, ensureUsers, refreshPresence, setUser, invalidateAvatar, refreshBindings, BOT_ID, BOT_USER, isWeb,
 } from './state.js';
 import { dmEntry, loadLatest, handleDmEvent, recompute, takePendingNotificationDm } from './dms.js';
 import { ensureBotWelcome, botDays, botDmId } from './bot.js';
@@ -225,5 +225,25 @@ document.addEventListener('click', (e) => {
 // Datei-Drops außerhalb des Chats nicht als Navigation behandeln
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
+
+// Handy (Web-App): Die App immer genau in den sichtbaren Bereich legen.
+// iOS schiebt die Seite beim Öffnen der Tastatur nach oben und danach nicht immer zurück –
+// dadurch verschwand oben die Kopfzeile mit dem Zurück-Pfeil.
+if (isWeb && window.visualViewport) {
+  const vv = window.visualViewport;
+  const rootStyle = document.documentElement.style;
+  const fit = () => {
+    const keyboard = window.innerHeight - vv.height > 120;
+    rootStyle.setProperty('--vvh', `${Math.round(vv.height)}px`);
+    rootStyle.setProperty('--vvtop', `${Math.round(vv.offsetTop)}px`);
+    document.documentElement.classList.toggle('kb-open', keyboard);
+    if (!keyboard && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
+  };
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+  window.addEventListener('orientationchange', () => setTimeout(fit, 300));
+  document.addEventListener('focusout', () => setTimeout(fit, 120));
+  fit();
+}
 
 boot();

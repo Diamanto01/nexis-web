@@ -104,7 +104,8 @@ html[data-theme="light"] .role-badge.admin { color: var(--accent); }
 
 /* ================================================================ Gerüst-Ergänzungen */
 .main-wrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; background: var(--bg-2); }
-.main-wrap > .main { flex: 1; min-height: 0; }
+.main-holder { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.main-holder > .main { flex: 1; min-height: 0; }
 .user-panel { background: var(--bg-panel); --ring: var(--bg-panel); }
 .save-bar { background: var(--bg-panel); }
 .mobile-back { display: none; }
@@ -339,7 +340,22 @@ html[data-theme="crimson"] .auth-bg .node { box-shadow: 0 0 12px 3px rgba(212, 1
 /* ================================================================ Web-App & Handy */
 html.web { --titlebar-h: 0px; }
 html.web .titlebar { display: none; }
-html.web .settings { inset: 0; }
+
+/* iPhone & Co.: App immer im sichtbaren Bereich halten –
+   unter Statusleiste/Dynamic Island beginnen, über dem Home-Balken enden,
+   und bei offener Tastatur genau den sichtbaren Teil füllen (--vvh/--vvtop setzt app.js). */
+html.web, html.web body { overscroll-behavior: none; }
+html.web #root,
+html.web .settings {
+  top: calc(var(--vvtop, 0px) + env(safe-area-inset-top, 0px));
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: auto;
+  height: calc(var(--vvh, 100vh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+html.web.kb-open #root,
+html.web.kb-open .settings { height: calc(var(--vvh, 100vh) - env(safe-area-inset-top, 0px)); }
+html.web #toasts { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; }
@@ -354,7 +370,6 @@ html.web .settings { inset: 0; }
     background: var(--bg-3); color: var(--text-2);
   }
   .mobile-back .ico { width: 20px; height: 20px; transform: rotate(90deg); }
-  .announcement + .main .page-header { padding-left: 16px; }
   .main .page-header { padding-left: 52px; gap: 10px; overflow-x: auto; }
   .main .page-header::-webkit-scrollbar { display: none; }
   .page-header .ph-divider, .chat-head-status { display: none; }
@@ -383,13 +398,13 @@ html.web .settings { inset: 0; }
   .settings-nav h5, .settings-nav .sep, .settings-nav .ver { display: none; }
   .settings-nav .nav-item { width: auto; flex: none; margin: 0; }
   .settings-content-inner { padding: 18px 14px 90px; }
-  .settings-close { position: fixed; top: 8px; right: 8px; font-size: 0; }
+  .settings-close { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); font-size: 0; }
   .settings-close .icon-btn { width: 34px; height: 34px; }
   .profile-editor { grid-template-columns: 1fr; }
   .profile-editor .preview { position: static; order: -1; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .info-grid { grid-template-columns: 1fr; }
-  .incoming-call { width: calc(100% - 32px); top: 16px; }
+  .incoming-call { width: calc(100% - 32px); top: calc(16px + env(safe-area-inset-top, 0px)); }
   .search-btn .kbd { display: none; }
   .auth-form { padding: 30px 22px 24px; }
   .account-card .ac-head { flex-wrap: wrap; }

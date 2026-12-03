@@ -26,7 +26,8 @@ export function renderShell(root, { onLogout }) {
   const main = h('main', { class: 'main' });
   const bannerSlot = h('div');
   const mobileBack = h('button', { class: 'mobile-back', title: 'Zurück', onClick: () => { appEl.dataset.mobile = 'list'; } }, icon('chevronDown'));
-  const appEl = h('div', { class: 'app', 'data-mobile': 'list' }, rail, sidebar, h('div', { class: 'main-wrap' }, bannerSlot, main, mobileBack));
+  const appEl = h('div', { class: 'app', 'data-mobile': 'list' }, rail, sidebar,
+    h('div', { class: 'main-wrap' }, bannerSlot, h('div', { class: 'main-holder' }, main, mobileBack)));
   root.replaceChildren(appEl);
 
   // ---------------------------------------------------------- Ankündigung (vom Admin)
