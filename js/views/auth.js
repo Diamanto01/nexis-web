@@ -59,6 +59,8 @@ export function renderAuth(root, { onAuthed, info }) {
     const user = h('input', { class: 'input', autocomplete: 'username', spellcheck: 'false', maxlength: '29', placeholder: isLogin ? 'z. B. Nova oder Nova#0420' : 'z. B. Nova' });
     const pw = passwordInput({ autocomplete: isLogin ? 'current-password' : 'new-password', maxlength: '200' });
     const pw2 = isLogin ? null : passwordInput({ autocomplete: 'new-password', maxlength: '200' });
+    const codeIn = h('input', { class: 'input', placeholder: 'z. B. K7M2QX', maxlength: '12', spellcheck: 'false', style: { textTransform: 'uppercase', letterSpacing: '.15em' } });
+    const codeSlot = h('div');
     const remember = h('input', { type: 'checkbox', checked: true });
     const submit = h('button', { class: 'btn grad lg block', type: 'submit' }, isLogin ? 'Anmelden' : 'Account erstellen');
     const tagPreview = h('span', { class: 'tag-preview' });
@@ -76,6 +78,7 @@ export function renderAuth(root, { onAuthed, info }) {
         isLogin ? null : h('div', { class: 'field-hint' }, 'Andere können denselben Namen haben – dein Tag macht dich eindeutig. ', tagPreview)),
       field(h('span', null, 'Passwort', h('span', { class: 'req' }, ' *')), pw.wrap),
       pw2 ? field(h('span', null, 'Passwort wiederholen', h('span', { class: 'req' }, ' *')), pw2.wrap) : null,
+      isLogin ? null : codeSlot,
       h('div', { class: 'auth-row' },
         h('label', { class: 'checkbox' }, remember, h('span', { class: 'box' }, icon('check')), 'Angemeldet bleiben')),
       submit,
@@ -95,7 +98,7 @@ export function renderAuth(root, { onAuthed, info }) {
       submit.disabled = true;
       submit.replaceChildren(h('div', { class: 'spinner' }));
       try {
-        const me = await api(isLogin ? 'auth.login' : 'auth.register', name, pass, remember.checked);
+        const me = isLogin ? await api('auth.login', name, pass, remember.checked) : await api('auth.register', name, pass, remember.checked, codeIn.value.trim());
         if (isLogin) onAuthed(me);
         else showWelcome(me);
       } catch (err) {
@@ -107,6 +110,17 @@ export function renderAuth(root, { onAuthed, info }) {
 
     card.classList.remove('single');
     card.replaceChildren(form, sidePanel());
+    if (!isLogin) {
+      // Der Besitzer kann die Registrierung schließen oder einen Einladungscode verlangen
+      api('auth.registration').then(({ mode }) => {
+        if (mode === 'code') {
+          codeSlot.replaceChildren(field(h('span', null, 'Einladungscode', h('span', { class: 'req' }, ' *')), codeIn, h('div', { class: 'field-hint' }, 'Den Code bekommst du vom Besitzer von Nexis.')));
+        } else if (mode === 'closed') {
+          codeSlot.replaceChildren(h('div', { class: 'form-error' }, icon('lock'), h('span', null, 'Die Registrierung ist gerade geschlossen. Frag den Besitzer von Nexis, wann sie wieder öffnet.')));
+          submit.disabled = true;
+        }
+      }).catch(() => {});
+    }
     setTimeout(() => user.focus(), 50);
   };
 

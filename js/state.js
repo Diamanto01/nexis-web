@@ -13,7 +13,7 @@ export const state = {
   prefs: {},
   sync: { status: 'online', message: '' },
   rate: null,
-  admin: { roles: { owner: null, admins: [] }, announcement: null },
+  admin: { roles: { owner: null, admins: [] }, announcement: null, badges: {}, settings: { maintenance: { on: false, message: '' }, minVersion: '', sessionEpoch: 0, registration: { mode: 'open' }, adminPerms: {} } },
 };
 
 export const platform = window.nexis?.platform || 'desktop';
@@ -28,13 +28,17 @@ export function roleOf(id) {
 }
 export const isAdminMe = () => !!state.me && roleOf(state.me.id) !== 'user';
 
-/** Kleines Abzeichen hinter Namen: Besitzer, Admin oder Bot. */
+/** Abzeichen hinter Namen: Besitzer, Admin, Bot und eigene Abzeichen (vom Besitzer vergeben). */
 export function roleBadge(id) {
   if (id === BOT_ID) return h('span', { class: 'role-badge bot', title: 'Test-Buddy' }, 'BOT');
+  const out = [];
   const role = roleOf(id);
-  if (role === 'owner') return h('span', { class: 'role-badge owner', title: 'Besitzer von Nexis' }, '👑 Besitzer');
-  if (role === 'admin') return h('span', { class: 'role-badge admin', title: 'Admin' }, '🛡️ Admin');
-  return null;
+  if (role === 'owner') out.push(h('span', { class: 'role-badge owner', title: 'Besitzer von Nexis' }, '👑 Besitzer'));
+  if (role === 'admin') out.push(h('span', { class: 'role-badge admin', title: 'Admin' }, '🛡️ Admin'));
+  for (const b of state.admin.badges?.[id] || []) {
+    out.push(h('span', { class: 'role-badge custom', style: { '--badge-c': b.color }, title: 'Abzeichen vom Besitzer' }, `${b.emoji ? `${b.emoji} ` : ''}${b.text}`.trim()));
+  }
+  return out.length ? out : null;
 }
 
 // ---------------------------------------------------------------- Test-Buddy (lokaler Bot)

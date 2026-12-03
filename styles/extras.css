@@ -221,6 +221,50 @@ html[data-theme="light"] .role-badge.admin { color: var(--accent); }
 .lvl-danger.sel { border-color: var(--red); background: rgba(255, 77, 109, .14); }
 .invite-out { margin-top: 10px; }
 
+/* ================================================================ Besitzer: Sperrseiten, Abzeichen, Werkzeuge */
+.gate {
+  position: fixed; inset: 0; z-index: 450;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  background: radial-gradient(800px 500px at 50% 35%, rgba(var(--accent-rgb), .22), transparent 70%), rgba(5, 6, 9, .92);
+  backdrop-filter: blur(8px);
+  animation: fade-in .25s;
+}
+.gate-card {
+  width: min(460px, 100%);
+  padding: 34px 28px 28px;
+  border-radius: 22px;
+  text-align: center;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
+  --ring: var(--bg-2);
+}
+.gate-card .gate-icon { font-size: 54px; line-height: 1; margin-bottom: 12px; }
+.gate-card h2 { margin: 0 0 8px; font-family: var(--font-display); font-size: 24px; }
+.gate-card p { margin: 0 0 20px; color: var(--text-2); white-space: pre-wrap; }
+.gate-card .update-meter { margin: 0 0 8px; }
+.gate-card .update-status { margin: 0 0 16px; }
+
+.role-badge.custom { background: color-mix(in srgb, var(--badge-c, #7c5cff) 24%, transparent); color: color-mix(in srgb, var(--badge-c, #7c5cff) 55%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge-c, #7c5cff) 40%, transparent); }
+html[data-theme="light"] .role-badge.custom { color: color-mix(in srgb, var(--badge-c, #7c5cff) 80%, #000); }
+
+.owner-tools { margin-bottom: 8px; }
+.owner-tools h3 { color: #fcd34d; }
+.owner-tools .settings-card { border-color: rgba(251, 191, 36, .2); }
+.invite-code-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 0 8px; }
+.invite-code { font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: .2em; padding: 4px 12px; border-radius: 8px; background: var(--bg-0); border: 1px dashed rgba(251, 191, 36, .5); user-select: text; }
+.audit-list { display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow-y: auto; }
+.audit-row { display: flex; gap: 12px; padding: 6px 4px; font-size: 13.5px; border-bottom: 1px solid var(--line); }
+.audit-row:last-child { border-bottom: 0; }
+.audit-row .audit-time { flex: none; width: 92px; color: var(--text-4); font-size: 12px; padding-top: 1px; }
+.badge-rows { display: flex; flex-direction: column; gap: 10px; }
+.badge-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge-row .input:not(.emoji-input) { flex: 1; min-width: 120px; }
+.swatches.mini { gap: 4px; }
+.swatches.mini .swatch { width: 22px; height: 22px; border-radius: 6px; }
+.badge-preview { margin-top: 16px; padding: 10px 12px; border-radius: 10px; background: var(--bg-1); display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+
 /* ================================================================ Updates */
 .update-pill {
   position: absolute;

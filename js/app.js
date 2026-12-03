@@ -2,12 +2,12 @@
 import { api, onEvent } from './api.js';
 import { h } from './dom.js';
 import {
-  state, emit, on, loadPrefs, ensureUsers, refreshPresence, setUser, invalidateAvatar, refreshBindings, BOT_ID, BOT_USER, isWeb,
+  state, emit, on, loadPrefs, ensureUsers, refreshPresence, setUser, invalidateAvatar, refreshBindings, BOT_ID, BOT_USER, isWeb, roleOf,
 } from './state.js';
 import { dmEntry, loadLatest, handleDmEvent, recompute, takePendingNotificationDm } from './dms.js';
 import { ensureBotWelcome, botDays, botDmId } from './bot.js';
 import { loadGroups, handleGroupEvent } from './groups.js';
-import { initUpdates, handleUpdate } from './update.js';
+import { initUpdates, handleUpdate, requireUpdate, versionLess } from './update.js';
 import { applyAppearance, applyDefaultAppearance, rememberAppearance } from './appearance.js';
 import { openDm } from './nav.js';
 import { toast } from './ui.js';
@@ -62,17 +62,51 @@ function showLogin(error) {
   if (error) toast(error, 'error', 8000);
 }
 
+let seenEpoch = null;
+let maintenanceToastShown = false;
+
 async function loadAdminInfo() {
   try {
     const info = await api('admin.public');
-    state.admin = { roles: info.roles, announcement: info.announcement };
+    state.admin = { roles: info.roles, announcement: info.announcement, badges: info.badges || {}, settings: info.settings || state.admin.settings };
     emit('admin');
     if (info.banned) {
       await forceLogout(`Dein Account wurde von einem Admin gesperrt. Grund: ${info.banned}`);
       return false;
     }
+    const s = state.admin.settings;
+    const isOwner = state.admin.roles.owner === state.me?.id;
+    // „Alle abmelden“ vom Besitzer
+    if (seenEpoch === null) seenEpoch = s.sessionEpoch;
+    else if (s.sessionEpoch !== seenEpoch && !isOwner) {
+      await forceLogout('Der Besitzer hat alle abgemeldet. Bitte melde dich neu an.');
+      return false;
+    }
+    applyMaintenance(s.maintenance);
+    // Update erzwingen (nur Desktop – die Web-App ist immer aktuell)
+    if (!isWeb && s.minVersion && state.info?.version && versionLess(state.info.version, s.minVersion)) requireUpdate(s.minVersion);
   } catch (e) { console.warn('[nexis] Admin-Infos', e); }
   return true;
+}
+
+/** Wartungsmodus: normale Nutzer sehen eine Sperrseite, Besitzer und Admins nicht. */
+function applyMaintenance(m) {
+  const role = roleOf(state.me?.id);
+  let el = document.getElementById('maintenance-gate');
+  if (!m?.on || !state.me) { el?.remove(); maintenanceToastShown = false; return; }
+  if (role !== 'user') {
+    el?.remove();
+    if (!maintenanceToastShown) { toast('🛠️ Wartungsmodus ist an – normale Nutzer sehen gerade eine Sperrseite.', 'info', 6000); maintenanceToastShown = true; }
+    return;
+  }
+  if (!el) { el = h('div', { id: 'maintenance-gate', class: 'gate' }); document.body.append(el); }
+  el.replaceChildren(h('div', { class: 'gate-card' },
+    h('div', { class: 'gate-icon' }, '🛠️'),
+    h('h2', null, 'Nexis wird gerade gewartet'),
+    h('p', null, m.message || 'Der Besitzer arbeitet gerade an Nexis. Bitte versuch es gleich nochmal.'),
+    h('div', { class: 'row', style: { justifyContent: 'center' } },
+      h('button', { class: 'btn primary', onClick: () => loadAdminInfo() }, 'Erneut prüfen'),
+      h('button', { class: 'btn ghost', onClick: () => logout() }, 'Abmelden'))));
 }
 
 async function enterApp(me) {
@@ -129,7 +163,9 @@ async function logout(message) {
   state.presence.clear();
   state.dms.clear();
   state.social = { friends: [], incoming: [], outgoing: [], since: {} };
-  state.admin = { roles: { owner: null, admins: [] }, announcement: null };
+  state.admin = { roles: { owner: null, admins: [] }, announcement: null, badges: {}, settings: state.admin.settings };
+  seenEpoch = null;
+  document.getElementById('maintenance-gate')?.remove();
   showLogin(typeof message === 'string' ? message : null);
 }
 

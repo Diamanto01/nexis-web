@@ -22,6 +22,10 @@ export function renderAdmin(root) {
     try {
       data = await api('admin.overview');
       data.ice = await api('admin.ice').catch(() => []);
+      if (roleOf(state.me.id) === 'owner') {
+        data.owner = await api('owner.settings').catch(() => null);
+        data.audit = await api('owner.audit').catch(() => []);
+      }
       for (const u of data.users) if (!state.users.has(u.id)) state.users.set(u.id, u);
       if (alive) render();
     } catch (e) {
@@ -35,6 +39,8 @@ export function renderAdmin(root) {
 
   const myRole = () => roleOf(state.me.id);
 
+  const perm = (k) => myRole() === 'owner' || state.admin.settings?.adminPerms?.[k] !== false;
+
   const userMenu = (anchor, u) => {
     const owner = myRole() === 'owner';
     const canManage = u.id !== state.me.id && u.role !== 'owner' && (u.role !== 'admin' || owner);
@@ -42,13 +48,16 @@ export function renderAdmin(root) {
       { label: 'Tag kopieren', icon: 'copy', onClick: async () => { if (await copyText(`${u.username}#${u.tag}`)) toast('Kopiert!', 'success', 1500); } },
       { label: 'ID kopieren', icon: 'hash', onClick: async () => { if (await copyText(u.id)) toast('Kopiert!', 'success', 1500); } },
       canManage ? 'sep' : null,
-      canManage ? { label: 'Passwort zurücksetzen', icon: 'key', onClick: () => resetPassword(u) } : null,
-      canManage && !u.banned ? { label: 'Sperren', icon: 'lock', danger: true, onClick: () => ban(u) } : null,
-      canManage && u.banned ? { label: 'Sperre aufheben', icon: 'check', onClick: () => act(() => api('admin.unban', u.id), `${u.username} ist entsperrt.`) } : null,
+      canManage && perm('password') ? { label: 'Passwort zurücksetzen', icon: 'key', onClick: () => resetPassword(u) } : null,
+      canManage && perm('ban') && !u.banned ? { label: 'Sperren', icon: 'lock', danger: true, onClick: () => ban(u) } : null,
+      canManage && perm('ban') && u.banned ? { label: 'Sperre aufheben', icon: 'check', onClick: () => act(() => api('admin.unban', u.id), `${u.username} ist entsperrt.`) } : null,
       owner && u.id !== state.me.id && u.role === 'user' ? { label: 'Zum Admin machen', icon: 'shield', onClick: () => act(() => api('admin.setAdmin', u.id, true), `${u.username} ist jetzt Admin.`) } : null,
       owner && u.role === 'admin' ? { label: 'Admin-Rechte entziehen', icon: 'shield', onClick: () => act(() => api('admin.setAdmin', u.id, false), 'Admin-Rechte entzogen.') } : null,
       canManage ? 'sep' : null,
-      canManage ? { label: 'Account löschen', icon: 'trash', danger: true, onClick: () => removeUser(u) } : null,
+      canManage && perm('delete') ? { label: 'Account löschen', icon: 'trash', danger: true, onClick: () => removeUser(u) } : null,
+      owner ? 'sep' : null,
+      owner ? { label: 'Abzeichen vergeben', icon: 'sparkles', desc: 'Nur Besitzer', onClick: () => editBadges(u) } : null,
+      owner && u.id !== state.me.id && !u.banned ? { label: 'Besitz übertragen', icon: 'shield', danger: true, desc: 'Nur Besitzer', onClick: () => transferOwner(u) } : null,
     ].filter(Boolean), { placement: 'bottom' });
   };
 
@@ -190,6 +199,119 @@ export function renderAdmin(root) {
         out));
   };
 
+  // ---------------------------------------------------------- Nur Besitzer
+  const BADGE_COLORS = ['#7c5cff', '#22d3ee', '#22c55e', '#eab308', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#d4af37', '#94a3b8'];
+
+  const editBadges = (u) => {
+    let list = (state.admin.badges?.[u.id] || []).map((b) => ({ ...b }));
+    const rows = h('div', { class: 'badge-rows' });
+    const preview = h('div', { class: 'badge-preview' });
+    const renderRows = () => {
+      preview.replaceChildren(h('span', { class: 'muted' }, 'Vorschau: '), h('b', null, displayName(u)), ...list.filter((b) => b.text || b.emoji).map((b) => h('span', { class: 'role-badge custom', style: { '--badge-c': b.color } }, `${b.emoji ? `${b.emoji} ` : ''}${b.text}`.trim())));
+      rows.replaceChildren(...list.map((b, i) => h('div', { class: 'badge-row' },
+        h('input', { class: 'input emoji-input', value: b.emoji, maxlength: '8', placeholder: '⭐', onInput: (e) => { b.emoji = e.target.value; renderPreviewOnly(); } }),
+        h('input', { class: 'input', value: b.text, maxlength: '20', placeholder: 'z. B. VIP', onInput: (e) => { b.text = e.target.value; renderPreviewOnly(); } }),
+        h('div', { class: 'swatches mini' }, BADGE_COLORS.map((c) => h('button', { type: 'button', class: `swatch ${b.color === c ? 'sel' : ''}`, style: { background: c }, onClick: () => { b.color = c; renderRows(); } }))),
+        iconBtn('trash', { title: 'Entfernen', onClick: () => { list.splice(i, 1); renderRows(); } }))),
+      list.length < 3 ? h('button', { type: 'button', class: 'btn sm', onClick: () => { list.push({ emoji: '⭐', text: '', color: BADGE_COLORS[list.length] }); renderRows(); } }, icon('plus'), 'Abzeichen hinzufügen') : null);
+    };
+    const renderPreviewOnly = () => {
+      preview.replaceChildren(h('span', { class: 'muted' }, 'Vorschau: '), h('b', null, displayName(u)), ...list.filter((b) => b.text || b.emoji).map((b) => h('span', { class: 'role-badge custom', style: { '--badge-c': b.color } }, `${b.emoji ? `${b.emoji} ` : ''}${b.text}`.trim())));
+    };
+    renderRows();
+    openModal({
+      title: `Abzeichen für ${u.username}#${u.tag}`,
+      text: 'Bis zu 3 eigene Abzeichen – sie erscheinen bei allen neben dem Namen.',
+      body: h('div', null, rows, preview),
+      actions: [
+        { label: 'Abbrechen', kind: 'ghost' },
+        { label: 'Speichern', kind: 'primary', submit: true, onClick: () => act(() => api('owner.badges', u.id, list), 'Abzeichen gespeichert.') },
+      ],
+    });
+  };
+
+  const transferOwner = async (u) => {
+    const ok = await confirmModal({
+      title: `Besitz an ${u.username}#${u.tag} übertragen?`,
+      text: `${u.username} wird Besitzer mit allen Rechten. Du wirst Admin und kannst das nicht selbst rückgängig machen – nur der neue Besitzer kann den Besitz zurückgeben.`,
+      confirmLabel: 'Besitz übertragen',
+      danger: true,
+    });
+    if (ok) act(() => api('owner.transfer', u.id), `${u.username} ist jetzt Besitzer.`);
+  };
+
+  const AUDIT_TEXT = {
+    ban: 'hat {t} gesperrt', unban: 'hat {t} entsperrt', password: 'hat das Passwort von {t} zurückgesetzt',
+    delete: 'hat den Account {d} gelöscht', 'admin-add': 'hat {t} zum Admin gemacht', 'admin-remove': 'hat {t} die Admin-Rechte entzogen',
+    announce: 'hat eine Ankündigung veröffentlicht', 'announce-remove': 'hat die Ankündigung entfernt',
+    relay: 'hat das Anruf-Relay eingestellt', 'relay-remove': 'hat das Anruf-Relay entfernt',
+    'maintenance-on': 'hat den Wartungsmodus eingeschaltet', 'maintenance-off': 'hat den Wartungsmodus ausgeschaltet',
+    registration: 'hat die Registrierung auf „{d}“ gestellt', 'min-version': 'hat die Mindestversion auf {d} gesetzt',
+    perms: 'hat die Admin-Rechte geändert (gesperrt: {d})', 'logout-all': 'hat alle abgemeldet',
+    transfer: 'hat den Besitz an {t} übertragen', badges: 'hat {t} Abzeichen gegeben: {d}',
+  };
+  const userName = (id) => { const u = state.users.get(id) || data.users.find((x) => x.id === id); return u ? `${u.username}#${u.tag}` : 'einen gelöschten Nutzer'; };
+
+  const renderOwnerTools = () => {
+    const s = data.owner;
+    if (!s) return null;
+    const PERM_LABEL = { ban: 'Nutzer sperren & entsperren', delete: 'Accounts löschen', password: 'Passwörter zurücksetzen', announce: 'Ankündigungen veröffentlichen', relay: 'Anruf-Relay einstellen', invite: 'Handy-Einladungslinks erstellen' };
+    const maintMsg = h('input', { class: 'input', value: s.maintenance.message, maxlength: '300', placeholder: 'z. B. Kurzes Update – in 10 Minuten sind wir zurück!' });
+    const minIn = h('input', { class: 'input', value: s.minVersion, placeholder: state.info?.version || '1.1.0', style: { maxWidth: '160px' } });
+    const regChip = (mode, label) => h('button', { class: `opt-chip ${s.registration.mode === mode ? 'sel' : ''}`, onClick: () => act(() => api('owner.registration', { mode }), 'Registrierung geändert.') }, label);
+    const audit = (data.audit || []).slice(0, data.auditAll ? 300 : 12);
+    return h('div', { class: 'owner-tools' },
+      h('h3', null, '👑 Besitzer-Werkzeuge'),
+      h('p', { class: 'muted', style: { margin: '-6px 0 12px', fontSize: '13.5px' } }, 'Diese Funktionen hast nur du – Admins sehen sie nicht.'),
+
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, '🛠️ Wartungsmodus'), h('div', { class: 'sr-desc' }, 'Sperrt Nexis für alle außer dir und den Admins – mit deiner Nachricht.')),
+          h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: s.maintenance.on, onChange: (e) => act(() => api('owner.maintenance', { on: e.target.checked, message: maintMsg.value }), e.target.checked ? 'Wartungsmodus an.' : 'Wartungsmodus aus.') }), h('span', { class: 'track' }), h('span', { class: 'knob' }))),
+        h('div', { class: 'row', style: { paddingBottom: '6px' } }, maintMsg, h('button', { class: 'btn sm', onClick: () => act(() => api('owner.maintenance', { on: s.maintenance.on, message: maintMsg.value }), 'Nachricht gespeichert.') }, 'Speichern'))),
+
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, '🚪 Registrierung'), h('div', { class: 'sr-desc' }, 'Wer darf neue Accounts erstellen?')),
+          h('div', { class: 'row wrap' }, regChip('open', 'Offen'), regChip('code', 'Mit Code'), regChip('closed', 'Geschlossen'))),
+        s.registration.mode === 'code' ? h('div', { class: 'invite-code-row' },
+          h('span', { class: 'muted' }, 'Einladungscode:'),
+          h('span', { class: 'invite-code' }, s.registration.code),
+          h('button', { class: 'btn sm', onClick: async () => { if (await copyText(s.registration.code)) toast('Code kopiert!', 'success', 1500); } }, icon('copy'), 'Kopieren'),
+          h('button', { class: 'btn ghost sm', onClick: () => act(() => api('owner.registration', { mode: 'code', newCode: true }), 'Neuer Code erstellt – der alte gilt nicht mehr.') }, icon('refresh'), 'Neuer Code')) : null),
+
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, '⬆️ Update erzwingen'), h('div', { class: 'sr-desc' }, `Desktop-Apps unter dieser Version sind gesperrt, bis sie aktualisiert haben. Deine Version: ${state.info?.version || '–'}.`)),
+          h('div', { class: 'row' }, minIn,
+            h('button', { class: 'btn primary sm', onClick: () => act(() => api('owner.minVersion', minIn.value), minIn.value ? `Mindestversion ${minIn.value} gilt jetzt.` : 'Keine Mindestversion mehr.') }, 'Festlegen'),
+            s.minVersion ? h('button', { class: 'btn ghost sm', onClick: () => act(() => api('owner.minVersion', ''), 'Keine Mindestversion mehr.') }, 'Aufheben') : null))),
+
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'sr-title', style: { marginBottom: '4px' } }, '🛡️ Was dürfen Admins?'),
+        Object.entries(PERM_LABEL).map(([k, label]) => h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', null, label)),
+          h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: s.adminPerms[k] !== false, onChange: (e) => act(() => api('owner.perms', { [k]: e.target.checked }), 'Admin-Rechte gespeichert.') }), h('span', { class: 'track' }), h('span', { class: 'knob' }))))),
+
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, '🚫 Alle abmelden'), h('div', { class: 'sr-desc' }, 'Meldet sofort alle Geräte ab (außer dich) – z. B. wenn ein Passwort oder der Zugang in falsche Hände geraten ist.')),
+          h('button', {
+            class: 'btn danger sm',
+            onClick: async () => {
+              const ok = await confirmModal({ title: 'Alle abmelden?', text: 'Alle außer dir müssen sich neu anmelden.', confirmLabel: 'Alle abmelden', danger: true });
+              if (ok) act(() => api('owner.logoutAll'), 'Alle wurden abgemeldet.');
+            },
+          }, 'Alle abmelden'))),
+
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'sr-title', style: { marginBottom: '8px' } }, '📜 Protokoll'),
+        audit.length ? h('div', { class: 'audit-list' }, audit.map((a) => h('div', { class: 'audit-row' },
+          h('span', { class: 'audit-time' }, relTime(a.at)),
+          h('span', null, h('b', null, userName(a.by)), ' ', (AUDIT_TEXT[a.action] || a.action).replace('{t}', a.target ? userName(a.target) : '').replace('{d}', a.detail || ''))))) : h('div', { class: 'muted' }, 'Noch keine Einträge.'),
+        (data.audit || []).length > 12 && !data.auditAll ? h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onClick: () => { data.auditAll = true; render(); } }, `Alle ${data.audit.length} Einträge anzeigen`) : null));
+  };
+
   const render = () => {
     const s = data.stats;
     const q = query.toLowerCase();
@@ -228,14 +350,14 @@ export function renderAdmin(root) {
         statCard('Gesperrt', s.banned, 'lock', s.banned ? 'red' : ''),
         statCard('Dateien im Repo', s.files, 'github'),
         statCard('API übrig', data.rate ? `${data.rate.remaining}` : '–', 'refresh')),
-      h('h3', null, '📣 Ankündigung an alle'),
-      renderAnnouncement(),
+      renderOwnerTools(),
+      perm('announce') ? [h('h3', null, '📣 Ankündigung an alle'), renderAnnouncement()] : null,
       h('h3', null, `👥 Nutzer (${users.length})`),
       h('div', { class: 'row wrap', style: { marginBottom: '10px' } }, filterChip('all', 'Alle'), filterChip('online', 'Online'), filterChip('admins', 'Admins'), filterChip('banned', 'Gesperrt')),
       search,
       list,
-      renderRelay(),
-      renderInvite());
+      perm('relay') ? renderRelay() : null,
+      perm('invite') ? renderInvite() : null);
     renderList();
   };
 
