@@ -378,7 +378,7 @@ function renderPremium(root) {
     const price = String(cfg.price || '2').replace('.', ',');
     const perks = [
       ['💎', 'Premium-Abzeichen', 'Alle sehen das 💎 neben deinem Namen.'],
-      ['🕰️', 'Theme „Crimson Clock“', 'Rot, Schwarz und Gold mit drehender Uhr und Blütenblättern.'],
+      ['🌙', 'Themes „Violet Eclipse“ & „Crimson Clock“', 'Blutmond, violettes Leuchten, Funken und Klingen-Hiebe – oder Rot & Gold mit drehender Uhr.'],
       ['🌈', 'Besondere Avatar-Effekte', 'Regenbogen, Neon, Feuer und Eis.'],
       ['📎', `Uploads bis ${PREMIUM.uploadMB} MB`, `statt ${PREMIUM.freeUploadMB} MB pro Datei.`],
       ['👥', 'Große Gruppen', `Gruppen mit bis zu ${PREMIUM.groupMax} statt ${PREMIUM.freeGroupMax} Mitgliedern.`],
@@ -459,6 +459,7 @@ function renderAppearance(root, ctx = {}) {
       h('h3', null, 'Theme'),
       h('div', { class: 'theme-grid' }, THEMES.map((t) => h('button', {
         class: `theme-card ${p.theme === t.id ? 'sel' : ''} ${t.effects ? 'special' : ''} ${t.premium && !isPremiumMe() ? 'locked' : ''}`,
+        'data-theme-id': t.id,
         title: t.premium && !isPremiumMe() ? 'Nur mit 💎 Premium' : null,
         onClick: () => {
           if (t.premium && !isPremiumMe()) { toast('Dieses Theme gibt es mit 💎 Premium.'); ctx.show?.('premium'); return; }
@@ -505,7 +506,7 @@ function renderAppearance(root, ctx = {}) {
           h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, `Lautstärke: ${p.volume}%`)),
           h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(p.volume), class: 'range', onChange: (e) => { setPref('volume', Number(e.target.value)); playMessageSound(); render(); } })),
         h('div', { class: 'setting-row' },
-          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Theme-Effekte'), h('div', { class: 'sr-desc' }, 'Drehende Uhr im Hintergrund und fallende Blütenblätter (bei Crimson Clock).')),
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Theme-Effekte'), h('div', { class: 'sr-desc' }, 'Funken, Nebel und Klingen-Hiebe (Violet Eclipse), drehende Uhr und Blütenblätter (Crimson Clock).')),
           toggle(p.themeEffects !== false, (v) => setPref('themeEffects', v))),
         h('div', { class: 'setting-row' },
           h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Animationen reduzieren'), h('div', { class: 'sr-desc' }, 'Weniger Bewegung, z. B. bei Avatar-Effekten, Theme-Effekten und Übergängen.')),

@@ -2,12 +2,17 @@
 import { api } from './api.js';
 import { state, isWeb, isPremiumMe } from './state.js';
 import { startThemeEffects, stopThemeEffects } from './theme-effects.js';
+import { mountEclipse, unmountEclipse } from './eclipse-effects.js';
 
 export const THEMES = [
   { id: 'dark', name: 'Dunkel', colors: ['#08090d', '#13151d', '#7c5cff'] },
   {
     id: 'crimson', name: 'Crimson Clock', jp: '時の紅', colors: ['#0a0608', '#1f0e14', '#e11d48'],
     accent: '#e11d48', accent2: '#d4af37', accent3: '#ff6b8b', effects: true, premium: true,
+  },
+  {
+    id: 'eclipse', name: 'Violet Eclipse', jp: '紫月', colors: ['#05020a', '#150b23', '#a855f7'],
+    accent: '#a855f7', accent2: '#ff2e63', accent3: '#e879f9', effects: true, premium: true,
   },
   { id: 'midnight', name: 'Mitternacht (OLED)', colors: ['#000000', '#0a0a0d', '#7c5cff'] },
   { id: 'nebula', name: 'Nebula', colors: ['#0c0718', '#1a1030', '#c084fc'] },
@@ -22,6 +27,7 @@ const TITLEBAR = {
   dark: ['#08090d', '#9a9eb6'], midnight: ['#000000', '#9a9eb6'], nebula: ['#0c0718', '#b9a8e6'],
   ocean: ['#04121a', '#9ac3d4'], forest: ['#06120c', '#9cc9b0'], light: ['#e9ebf1', '#3a3f55'],
   crimson: ['#0d0709', '#e9cf7c'],
+  eclipse: ['#07030d', '#c4a5ff'],
 };
 
 function hexToRgb(hex) {
@@ -59,8 +65,16 @@ export function applyAppearance() {
   root.style.setProperty('--accent-grad', `linear-gradient(135deg, ${shade(accent, 1.25)} 0%, ${accent} 48%, ${second} 100%)`);
   root.style.setProperty('--chat-font', `${Math.max(12, Math.min(20, Number(p.fontSize) || 15))}px`);
 
-  if (theme.effects && !p.reduceMotion && p.themeEffects !== false) startThemeEffects({ accent, accent3: theme.accent3 || accent });
-  else stopThemeEffects();
+  const motion = !p.reduceMotion && p.themeEffects !== false;
+  if (theme.id === 'eclipse') {
+    // Violet Eclipse: Mond & Stadt immer, Bewegung (Funken, Nebel, Hiebe) nur wenn erlaubt
+    stopThemeEffects();
+    mountEclipse({ animate: motion, accent });
+  } else {
+    unmountEclipse();
+    if (theme.effects && motion) startThemeEffects({ accent, accent3: theme.accent3 || accent });
+    else stopThemeEffects();
+  }
 
   if (!isWeb && lastTheme !== root.dataset.theme) {
     lastTheme = root.dataset.theme;
