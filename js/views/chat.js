@@ -4,7 +4,7 @@ import {
   h, icon, iconBtn, fmtStamp, fmtTime, fmtDayLong, fmtSize, fmtDurationWords, autosize, copyText, readFileAsDataUrl, loadImage, spinner,
 } from '../dom.js';
 import {
-  state, on, avatar, displayName, effectiveStatus, STATUS_LABEL, setPref, ensureUsers, isBot, roleBadge,
+  state, on, avatar, displayName, effectiveStatus, STATUS_LABEL, setPref, ensureUsers, isBot, roleBadge, isPremiumMe,
 } from '../state.js';
 import { botSend, botEdit, botDelete } from '../bot.js';
 import {
@@ -22,7 +22,7 @@ import * as sounds from '../sounds.js';
 
 const GROUP_GAP = 7 * 60 * 1000;
 const MAX_LEN = 4000;
-const MAX_FILE = 8 * 1024 * 1024;
+const maxFileMB = () => (isPremiumMe() ? 25 : 8);
 const attachmentCache = new Map();
 
 function getAttachmentUrl(att) {
@@ -393,7 +393,7 @@ export function renderChat(container, dmId) {
     };
 
     const setAttachment = async (file) => {
-      if (file.size > MAX_FILE) { toast('Dateien dürfen höchstens 8 MB groß sein.', 'error'); return; }
+      if (file.size > maxFileMB() * 1024 * 1024) { toast(isPremiumMe() ? 'Dateien dürfen höchstens 25 MB groß sein.' : 'Dateien dürfen höchstens 8 MB groß sein – mit 💎 Premium bis 25 MB.', 'error'); return; }
       try {
         const dataUrl = await readFileAsDataUrl(file);
         const att = { name: file.name || 'bild.png', type: file.type || 'application/octet-stream', size: file.size, dataUrl };
@@ -465,7 +465,7 @@ export function renderChat(container, dmId) {
     if (![...(ev.dataTransfer?.types || [])].includes('Files')) return;
     dragDepth++;
     if (!dropOverlay) {
-      dropOverlay = h('div', { class: 'drop-overlay' }, h('div', { class: 'drop-card' }, icon('image'), h('h3', null, `Hochladen zu ${group ? '' : '@'}${convTitle()}`), h('p', null, 'Bilder und Dateien bis 8 MB')));
+      dropOverlay = h('div', { class: 'drop-overlay' }, h('div', { class: 'drop-card' }, icon('image'), h('h3', null, `Hochladen zu ${group ? '' : '@'}${convTitle()}`), h('p', null, `Bilder und Dateien bis ${maxFileMB()} MB`)));
       mainCol.append(dropOverlay);
     }
   });

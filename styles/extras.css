@@ -265,6 +265,39 @@ html[data-theme="light"] .role-badge.custom { color: color-mix(in srgb, var(--ba
 .swatches.mini .swatch { width: 22px; height: 22px; border-radius: 6px; }
 .badge-preview { margin-top: 16px; padding: 10px 12px; border-radius: 10px; background: var(--bg-1); display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 
+/* ================================================================ 💎 Premium */
+.role-badge.premium { background: linear-gradient(135deg, rgba(56, 189, 248, .25), rgba(168, 85, 247, .25)); color: #c7d2fe; box-shadow: inset 0 0 0 1px rgba(168, 85, 247, .35); }
+html[data-theme="light"] .role-badge.premium { color: #6d28d9; }
+.premium-tag { margin-left: 6px; font-size: 12px; }
+.theme-card.locked, .deco-item.locked { opacity: .55; }
+.theme-card.locked:hover, .deco-item.locked:hover { opacity: .8; }
+.premium-hero {
+  display: flex; align-items: center; gap: 18px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, .18), rgba(168, 85, 247, .22) 55%, rgba(236, 72, 153, .16));
+  border: 1px solid rgba(168, 85, 247, .3);
+}
+.premium-hero.active { box-shadow: 0 0 0 1px rgba(168, 85, 247, .4), 0 10px 40px rgba(168, 85, 247, .2); }
+.premium-hero .ph-gem { font-size: 52px; line-height: 1; filter: drop-shadow(0 6px 18px rgba(168, 85, 247, .5)); animation: float 4s ease-in-out infinite; }
+.premium-hero .ph-title { font-family: var(--font-display); font-size: 24px; font-weight: 800; }
+.premium-hero .ph-sub { color: var(--text-2); margin-top: 2px; }
+.perk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.perk { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; background: var(--bg-1); border: 1px solid var(--line); }
+.perk .perk-emoji { font-size: 24px; line-height: 1; }
+.perk .perk-title { font-weight: 700; font-size: 14.5px; }
+.perk .perk-desc { font-size: 13px; color: var(--text-3); margin-top: 2px; }
+.premium-steps { display: flex; flex-direction: column; gap: 4px; }
+.p-step { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.p-step:last-of-type { border-bottom: 0; }
+.p-num { width: 28px; height: 28px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: linear-gradient(135deg, #38bdf8, #a855f7); color: #fff; }
+.paypal-btn { background: #0070ba !important; color: #fff; }
+.paypal-btn:hover { background: #005ea6 !important; }
+.premium-admin { border-color: rgba(168, 85, 247, .3) !important; }
+.premium-list { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; --ring: var(--bg-1); }
+.premium-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.premium-row:last-child { border-bottom: 0; }
+
 /* ================================================================ Updates */
 .update-pill {
   position: absolute;

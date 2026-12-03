@@ -25,6 +25,7 @@ export function renderAdmin(root) {
       if (roleOf(state.me.id) === 'owner') {
         data.owner = await api('owner.settings').catch(() => null);
         data.audit = await api('owner.audit').catch(() => []);
+        data.prem = await api('owner.premium').catch(() => null);
       }
       for (const u of data.users) if (!state.users.has(u.id)) state.users.set(u.id, u);
       if (alive) render();
@@ -57,6 +58,8 @@ export function renderAdmin(root) {
       canManage && perm('delete') ? { label: 'Account löschen', icon: 'trash', danger: true, onClick: () => removeUser(u) } : null,
       owner ? 'sep' : null,
       owner ? { label: 'Abzeichen vergeben', icon: 'sparkles', desc: 'Nur Besitzer', onClick: () => editBadges(u) } : null,
+      owner && u.role !== 'owner' && !u.premium ? { label: '💎 Premium geben', icon: 'sparkles', desc: 'Nur Besitzer', onClick: () => act(() => api('owner.setPremium', u.id, true, 'vom Besitzer'), `${u.username} hat jetzt Premium.`) } : null,
+      owner && u.premium ? { label: 'Premium entziehen', icon: 'x', desc: 'Nur Besitzer', onClick: () => act(() => api('owner.setPremium', u.id, false), 'Premium entzogen.') } : null,
       owner && u.id !== state.me.id && !u.banned ? { label: 'Besitz übertragen', icon: 'shield', danger: true, desc: 'Nur Besitzer', onClick: () => transferOwner(u) } : null,
     ].filter(Boolean), { placement: 'bottom' });
   };
@@ -249,8 +252,43 @@ export function renderAdmin(root) {
     registration: 'hat die Registrierung auf „{d}“ gestellt', 'min-version': 'hat die Mindestversion auf {d} gesetzt',
     perms: 'hat die Admin-Rechte geändert (gesperrt: {d})', 'logout-all': 'hat alle abgemeldet',
     transfer: 'hat den Besitz an {t} übertragen', badges: 'hat {t} Abzeichen gegeben: {d}',
+    'premium-on': 'hat {t} Premium gegeben', 'premium-off': 'hat {t} Premium entzogen', 'premium-decline': 'hat die Premium-Anfrage von {t} abgelehnt', 'premium-config': 'hat Premium eingestellt ({d})',
   };
   const userName = (id) => { const u = state.users.get(id) || data.users.find((x) => x.id === id); return u ? `${u.username}#${u.tag}` : 'einen gelöschten Nutzer'; };
+
+  const renderPremiumAdmin = () => {
+    const pm = data.prem;
+    if (!pm) return null;
+    const cfg = pm.config || {};
+    const enabled = h('input', { type: 'checkbox', checked: cfg.enabled });
+    const price = h('input', { class: 'input', value: String(cfg.price || '2').replace('.', ','), style: { maxWidth: '90px' }, placeholder: '2' });
+    const paypal = h('input', { class: 'input', value: cfg.paypal || '', placeholder: 'paypal.me/deinname', spellcheck: 'false' });
+    const save = () => act(() => api('owner.premiumConfig', { enabled: enabled.checked, price: price.value, paypal: paypal.value }), 'Premium-Einstellungen gespeichert.');
+    enabled.addEventListener('change', save);
+    const reqs = Object.entries(pm.requests || {}).sort((a, b) => b[1].at - a[1].at);
+    const members = Object.entries(pm.premium || {}).sort((a, b) => b[1].since - a[1].since);
+    return h('div', { class: 'settings-card premium-admin' },
+      h('div', { class: 'setting-row' },
+        h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, '💎 Premium'), h('div', { class: 'sr-desc' }, 'Freunde zahlen per PayPal.me an dich und tippen „Ich habe bezahlt“. Du prüfst die Zahlung bei PayPal und schaltest hier frei.')),
+        h('label', { class: 'switch' }, enabled, h('span', { class: 'track' }), h('span', { class: 'knob' }))),
+      h('div', { class: 'row wrap', style: { padding: '4px 0 10px', alignItems: 'flex-end' } },
+        h('div', { class: 'field', style: { margin: 0 } }, h('label', { class: 'field-label' }, 'Preis (€)'), price),
+        h('div', { class: 'field grow', style: { margin: 0 } }, h('label', { class: 'field-label' }, 'Dein PayPal.me-Link'), paypal),
+        h('button', { class: 'btn primary sm', onClick: save }, 'Speichern')),
+      h('div', { class: 'sr-title', style: { margin: '10px 0 6px' } }, `Offene Anfragen (${reqs.length})`),
+      reqs.length ? h('div', { class: 'premium-list' }, reqs.map(([id, r]) => h('div', { class: 'premium-row' },
+        avatar(id, { size: 30 }),
+        h('div', { class: 'grow' }, h('b', null, userName(id)), h('div', { class: 'muted', style: { fontSize: '12px' } }, `sagt „bezahlt“ · ${relTime(r.at)}${r.note ? ` · ${r.note}` : ''}`)),
+        h('button', { class: 'btn success sm', onClick: () => act(() => api('owner.setPremium', id, true, 'Zahlung bestätigt'), `${userName(id)} hat jetzt Premium. 💎`) }, icon('check'), 'Freischalten'),
+        h('button', { class: 'btn ghost sm', onClick: () => act(() => api('owner.declinePremium', id), 'Anfrage abgelehnt.') }, 'Ablehnen'))))
+        : h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Keine offenen Anfragen.'),
+      h('div', { class: 'sr-title', style: { margin: '14px 0 6px' } }, `Premium-Mitglieder (${members.length})`),
+      members.length ? h('div', { class: 'premium-list' }, members.map(([id, m]) => h('div', { class: 'premium-row' },
+        avatar(id, { size: 30 }),
+        h('div', { class: 'grow' }, h('b', null, userName(id)), h('div', { class: 'muted', style: { fontSize: '12px' } }, `seit ${fmtDate(m.since)}`)),
+        h('button', { class: 'btn ghost sm', onClick: () => act(() => api('owner.setPremium', id, false), 'Premium entzogen.') }, 'Entziehen'))))
+        : h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Noch niemand – du kannst Premium auch über das Menü bei jedem Nutzer verschenken.'));
+  };
 
   const renderOwnerTools = () => {
     const s = data.owner;
@@ -263,6 +301,7 @@ export function renderAdmin(root) {
     return h('div', { class: 'owner-tools' },
       h('h3', null, '👑 Besitzer-Werkzeuge'),
       h('p', { class: 'muted', style: { margin: '-6px 0 12px', fontSize: '13.5px' } }, 'Diese Funktionen hast nur du – Admins sehen sie nicht.'),
+      renderPremiumAdmin(),
 
       h('div', { class: 'settings-card' },
         h('div', { class: 'setting-row' },
@@ -327,7 +366,7 @@ export function renderAdmin(root) {
       list.replaceChildren(...(rows.length ? rows.map((u) => h('div', { class: `admin-user ${u.banned ? 'banned' : ''}` },
         avatar(u.id, { size: 36 }),
         h('div', { class: 'au-text' },
-          h('div', { class: 'au-name' }, displayName(u), h('span', { class: 'tag-num' }, ` ${u.username}#${u.tag}`), u.role !== 'user' ? h('span', { class: `role-badge ${u.role}` }, ROLE_LABEL[u.role]) : null, u.banned ? h('span', { class: 'role-badge banned' }, '⛔ Gesperrt') : null),
+          h('div', { class: 'au-name' }, displayName(u), h('span', { class: 'tag-num' }, ` ${u.username}#${u.tag}`), u.role !== 'user' ? h('span', { class: `role-badge ${u.role}` }, ROLE_LABEL[u.role]) : null, u.banned ? h('span', { class: 'role-badge banned' }, '⛔ Gesperrt') : null, u.premium ? h('span', { class: 'role-badge premium' }, '💎') : null),
           h('div', { class: 'au-sub' },
             u.online ? h('span', { class: 'online-dot' }, '● Online') : (u.lastSeen ? `zuletzt ${relTime(u.lastSeen)}` : 'noch nie online'),
             ` · ${u.friends} Freund${u.friends === 1 ? '' : 'e'} · dabei seit ${fmtDate(u.createdAt)}`,

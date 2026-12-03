@@ -1,10 +1,10 @@
 // Benutzereinstellungen: Account, Profil, Sprache & Video, Benachrichtigungen, Verbindung.
 import { api } from '../api.js';
 import {
-  h, icon, iconBtn, fmtDate, copyText, readFileAsDataUrl, loadImage,
+  h, icon, iconBtn, fmtDate, copyText, readFileAsDataUrl, loadImage, relTime,
 } from '../dom.js';
 import {
-  state, on, emit, avatar, displayName, setPref, setUser, invalidateAvatar, getAvatarUrl, isAdminMe, roleOf, roleBadge, isWeb,
+  state, on, emit, avatar, displayName, setPref, setUser, invalidateAvatar, getAvatarUrl, isAdminMe, roleOf, roleBadge, isWeb, isPremiumMe, PREMIUM,
 } from '../state.js';
 import { openModal, toast, confirmModal, menu } from '../ui.js';
 import { profileCard, openProfilePop } from './profile.js';
@@ -64,6 +64,7 @@ export function openSettings(section = 'account', { onLogout } = {}) {
 
   const sections = {
     account: ['Mein Account', renderAccount],
+    premium: ['💎 Premium', renderPremium],
     profile: ['Profil', renderProfile],
     appearance: ['Darstellung', renderAppearance],
     voice: ['Sprache & Video', renderVoice],
@@ -77,6 +78,7 @@ export function openSettings(section = 'account', { onLogout } = {}) {
     navInner.replaceChildren(
       h('h5', null, 'Benutzereinstellungen'),
       item('account'), item('profile'),
+      state.admin.premiumConfig?.enabled || roleOf(state.me.id) === 'owner' || state.admin.premium?.[state.me.id] ? item('premium') : null,
       h('div', { class: 'sep' }),
       h('h5', null, 'App-Einstellungen'),
       item('appearance'), item('voice'), item('notifications'), item('connection'),
@@ -302,7 +304,15 @@ function renderProfile(root) {
       av.removeAttribute('data-avatar-id');
       [...av.classList].filter((c) => c.startsWith('deco')).forEach((c) => av.classList.remove(c));
       if (d.id !== 'none') av.classList.add('deco', `deco-${d.id}`);
-      return h('button', { class: `deco-item ${draft.decoration === d.id ? 'sel' : ''}`, onClick: () => { draft.decoration = d.id; renderDecorations(); update(); } }, av, h('span', null, d.name));
+      const locked = PREMIUM.decorations.includes(d.id) && !isPremiumMe();
+      return h('button', {
+        class: `deco-item ${draft.decoration === d.id ? 'sel' : ''} ${locked ? 'locked' : ''}`,
+        title: locked ? 'Nur mit 💎 Premium' : null,
+        onClick: () => {
+          if (locked) { toast('Dieser Effekt gibt es mit 💎 Premium.'); return; }
+          draft.decoration = d.id; renderDecorations(); update();
+        },
+      }, av, h('span', null, d.name, locked ? ' 💎' : ''));
     }));
   };
   renderDecorations();
@@ -356,8 +366,78 @@ function renderProfile(root) {
   return () => {};
 }
 
+// ---------------------------------------------------------------- 💎 Premium
+function renderPremium(root) {
+  const body = h('div');
+  root.append(body);
+  const render = () => {
+    const cfg = state.admin.premiumConfig || {};
+    const mine = state.admin.premium?.[state.me.id];
+    const owner = roleOf(state.me.id) === 'owner';
+    const req = state.admin.myPremiumRequest;
+    const price = String(cfg.price || '2').replace('.', ',');
+    const perks = [
+      ['💎', 'Premium-Abzeichen', 'Alle sehen das 💎 neben deinem Namen.'],
+      ['🕰️', 'Theme „Crimson Clock“', 'Rot, Schwarz und Gold mit drehender Uhr und Blütenblättern.'],
+      ['🌈', 'Besondere Avatar-Effekte', 'Regenbogen, Neon, Feuer und Eis.'],
+      ['📎', `Uploads bis ${PREMIUM.uploadMB} MB`, `statt ${PREMIUM.freeUploadMB} MB pro Datei.`],
+      ['👥', 'Große Gruppen', `Gruppen mit bis zu ${PREMIUM.groupMax} statt ${PREMIUM.freeGroupMax} Mitgliedern.`],
+      ['💜', 'Du unterstützt Nexis', 'Danke, dass du dabei bist!'],
+    ];
+    let sub;
+    if (owner) sub = 'Als Besitzer hast du automatisch alle Premium-Vorteile.';
+    else if (mine) sub = `Aktiv seit ${fmtDate(mine.since)} – danke für deine Unterstützung! 💜`;
+    else if (cfg.enabled) sub = `Einmalig ${price} € – danach für immer freigeschaltet.`;
+    else sub = 'Premium ist gerade nicht verfügbar.';
+
+    let action = null;
+    if (!owner && !mine && cfg.enabled && cfg.paypal) {
+      const tag = `${state.me.username}#${state.me.tag}`;
+      const payUrl = `${cfg.paypal}/${cfg.price}EUR`;
+      action = h('div', { class: 'settings-card premium-steps' },
+        h('div', { class: 'p-step' }, h('span', { class: 'p-num' }, '1'), h('div', { class: 'grow' },
+          h('div', { class: 'sr-title' }, `${price} € über PayPal bezahlen`),
+          h('div', { class: 'sr-desc' }, 'Schreib bei PayPal als Nachricht deinen Nexis-Tag, damit der Besitzer weiß, von wem die Zahlung ist: ', h('b', null, tag)),
+          h('div', { class: 'row wrap', style: { marginTop: '10px' } },
+            h('button', { class: 'btn primary sm paypal-btn', onClick: () => api('shell.open', payUrl) }, icon('link'), `Mit PayPal bezahlen (${price} €)`),
+            h('button', { class: 'btn sm', onClick: async () => { if (await copyText(tag)) toast('Tag kopiert – bei PayPal einfügen.', 'success', 2500); } }, icon('copy'), 'Tag kopieren')))),
+        h('div', { class: 'p-step' }, h('span', { class: 'p-num' }, '2'), h('div', { class: 'grow' },
+          h('div', { class: 'sr-title' }, 'Bescheid geben'),
+          req
+            ? h('div', null,
+              h('div', { class: 'add-msg ok', style: { marginTop: '4px' } }, `✔ Anfrage gesendet ${relTime(req.at)} – der Besitzer schaltet dich bald frei.`),
+              h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onClick: async () => { try { await api('premium.cancel'); toast('Anfrage zurückgezogen.'); } catch (e) { toast(e.message, 'error'); } } }, 'Anfrage zurückziehen'))
+            : h('div', null,
+              h('div', { class: 'sr-desc' }, 'Tippe nach dem Bezahlen hier – der Besitzer bekommt eine Anfrage.'),
+              h('button', {
+                class: 'btn success sm',
+                style: { marginTop: '10px' },
+                onClick: async (e) => {
+                  e.currentTarget.disabled = true;
+                  try { await api('premium.request', ''); toast('Danke! Der Besitzer wurde benachrichtigt. 💜', 'success', 5000); } catch (err) { toast(err.message, 'error'); e.currentTarget.disabled = false; }
+                },
+              }, icon('check'), 'Ich habe bezahlt')))),
+        h('div', { class: 'p-step' }, h('span', { class: 'p-num' }, '3'), h('div', { class: 'grow' },
+          h('div', { class: 'sr-title' }, 'Premium wird freigeschaltet'),
+          h('div', { class: 'sr-desc' }, 'Der Besitzer prüft die Zahlung und schaltet Premium frei – dann erscheint dein 💎 automatisch.'))),
+        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, 'Die Zahlung läuft direkt über PayPal an den Besitzer. Nexis selbst sieht und speichert keine Zahlungsdaten.'));
+    }
+
+    body.replaceChildren(
+      h('div', { class: `premium-hero ${mine || owner ? 'active' : ''}` },
+        h('div', { class: 'ph-gem' }, '💎'),
+        h('div', null, h('div', { class: 'ph-title' }, mine || owner ? 'Du hast Nexis Premium' : 'Nexis Premium'), h('div', { class: 'ph-sub' }, sub))),
+      h('h3', null, 'Das bekommst du'),
+      h('div', { class: 'perk-grid' }, perks.map(([em, title, desc]) => h('div', { class: 'perk' }, h('span', { class: 'perk-emoji' }, em), h('div', null, h('div', { class: 'perk-title' }, title), h('div', { class: 'perk-desc' }, desc))))),
+      action ? [h('h3', null, 'So bekommst du Premium'), action] : null,
+      owner ? h('div', { class: 'settings-card muted', style: { fontSize: '13.5px' } }, 'Preis, PayPal.me-Link und Anfragen verwaltest du im Admin-Bereich unter „Besitzer-Werkzeuge“ → „💎 Premium“.') : null);
+  };
+  render();
+  return on('admin', render);
+}
+
 // ---------------------------------------------------------------- Darstellung
-function renderAppearance(root) {
+function renderAppearance(root, ctx = {}) {
   const body = h('div');
   root.append(body);
   const option = (label, active, onClick, extra) => h('button', { class: `opt-chip ${active ? 'sel' : ''}`, onClick }, extra || null, label);
@@ -378,8 +458,10 @@ function renderAppearance(root) {
       sample,
       h('h3', null, 'Theme'),
       h('div', { class: 'theme-grid' }, THEMES.map((t) => h('button', {
-        class: `theme-card ${p.theme === t.id ? 'sel' : ''} ${t.effects ? 'special' : ''}`,
+        class: `theme-card ${p.theme === t.id ? 'sel' : ''} ${t.effects ? 'special' : ''} ${t.premium && !isPremiumMe() ? 'locked' : ''}`,
+        title: t.premium && !isPremiumMe() ? 'Nur mit 💎 Premium' : null,
         onClick: () => {
+          if (t.premium && !isPremiumMe()) { toast('Dieses Theme gibt es mit 💎 Premium.'); ctx.show?.('premium'); return; }
           if (t.accent) setPref('uiAccent', t.accent);
           else if (THEMES.find((x) => x.id === p.theme)?.accent === p.uiAccent) setPref('uiAccent', '#7c5cff');
           setPref('theme', t.id);
@@ -389,7 +471,7 @@ function renderAppearance(root) {
       h('div', { class: 'theme-swatch', style: { background: `linear-gradient(135deg, ${t.colors[0]} 0 50%, ${t.colors[1]} 50% 100%)` } },
         h('span', { style: { background: t.colors[2] } }),
         t.accent2 ? h('span', { class: 'second', style: { background: t.accent2 } }) : null),
-      h('span', null, t.name, t.jp ? h('span', { class: 'theme-jp' }, t.jp) : null)))),
+      h('span', null, t.name, t.jp ? h('span', { class: 'theme-jp' }, t.jp) : null, t.premium ? h('span', { class: 'premium-tag' }, '💎') : null)))),
       h('h3', null, 'App-Farbe'),
       h('div', { class: 'swatches' },
         UI_ACCENTS.map((c) => h('button', { class: `swatch ${p.uiAccent === c ? 'sel' : ''}`, style: { background: c }, title: c, onClick: () => { setPref('uiAccent', c); render(); } })),

@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { h, icon, iconBtn } from './dom.js';
 import {
-  state, emit, avatar, displayName, ensureUsers, effectiveStatus, STATUS_LABEL,
+  state, emit, avatar, displayName, ensureUsers, effectiveStatus, STATUS_LABEL, isPremium, isPremiumMe,
 } from './state.js';
 import { dmEntry, recompute } from './dms.js';
 import { openModal, toast, confirmModal, menu } from './ui.js';
@@ -10,6 +10,8 @@ import { navigate, openFriends } from './nav.js';
 import { openProfilePop } from './views/profile.js';
 
 export const MAX_GROUP = 10;
+/** Maximale Gruppengröße: 25, wenn der Gruppen-Ersteller 💎 Premium hat. */
+export const groupMax = (e) => (e?.meta?.owner && isPremium(e.meta.owner) ? 25 : MAX_GROUP);
 export const GROUP_ICONS = ['🎮', '🔥', '🌙', '⚡', '🎧', '🍕', '🌸', '🚀', '💬', '✨', '🐱', '🎉', '🏆', '📚', '🎬', '💜'];
 
 /** Name einer Gruppe – oder automatisch aus den Mitgliedernamen. */
@@ -90,7 +92,7 @@ function friendPicker({ exclude = [], max = MAX_GROUP - 1, preselect = [] }) {
         class: `pick-item ${on ? 'sel' : ''}`,
         onClick: () => {
           if (on) chosen.delete(id);
-          else if (chosen.size >= max) { toast(`Höchstens ${MAX_GROUP} Mitglieder pro Gruppe.`); return; } else chosen.add(id);
+          else if (chosen.size >= max) { toast(`Höchstens ${max + 1} Mitglieder pro Gruppe.`); return; } else chosen.add(id);
           render();
         },
       }, avatar(id, { status: true, size: 34 }),
@@ -116,10 +118,10 @@ export function openCreateGroup(preselect = []) {
   if (!state.social.friends.length) { toast('Füge zuerst Freunde hinzu – dann kannst du Gruppen erstellen.'); return; }
   const name = h('input', { class: 'input', maxlength: '48', placeholder: 'z. B. Zock-Runde (optional)' });
   const icons = iconPicker();
-  const picker = friendPicker({ preselect });
+  const picker = friendPicker({ preselect, max: (isPremiumMe() ? 25 : MAX_GROUP) - 1 });
   openModal({
     title: 'Gruppe erstellen',
-    text: `Wähle bis zu ${MAX_GROUP - 1} Freunde aus. Alle können schreiben, Bilder schicken und weitere Freunde einladen.`,
+    text: `Wähle bis zu ${(isPremiumMe() ? 25 : MAX_GROUP) - 1} Freunde aus${isPremiumMe() ? ' (💎 Premium)' : ''}. Alle können schreiben, Bilder schicken und weitere Freunde einladen.`,
     body: h('div', null,
       h('div', { class: 'field' }, h('label', { class: 'field-label' }, 'Gruppenname'), name),
       h('div', { class: 'field' }, h('label', { class: 'field-label' }, 'Gruppenbild'), icons.el),
@@ -146,8 +148,8 @@ export function openCreateGroup(preselect = []) {
 }
 
 export function openAddMembers(e) {
-  const free = MAX_GROUP - e.meta.members.length;
-  if (free <= 0) { toast(`Die Gruppe ist voll (${MAX_GROUP} Mitglieder).`); return; }
+  const free = groupMax(e) - e.meta.members.length;
+  if (free <= 0) { toast(`Die Gruppe ist voll (${groupMax(e)} Mitglieder).`); return; }
   const picker = friendPicker({ exclude: e.meta.members, max: free });
   openModal({
     title: `Freunde zu „${groupName(e)}“ hinzufügen`,
@@ -246,9 +248,9 @@ export function memberList(e) {
 }
 
 export function memberPanel(e) {
-  const full = e.meta.members.length >= MAX_GROUP;
+  const full = e.meta.members.length >= groupMax(e);
   return h('div', { class: 'group-panel' },
-    h('div', { class: 'gp-head' }, groupIcon(e, 64), h('div', { class: 'gp-name' }, groupName(e)), h('div', { class: 'muted' }, `${e.meta.members.length} von ${MAX_GROUP} Mitgliedern`)),
+    h('div', { class: 'gp-head' }, groupIcon(e, 64), h('div', { class: 'gp-name' }, groupName(e)), h('div', { class: 'muted' }, `${e.meta.members.length} von ${groupMax(e)} Mitgliedern`)),
     h('div', { class: 'gp-actions' },
       h('button', { class: 'btn primary sm', disabled: full, onClick: () => openAddMembers(e) }, icon('userPlus'), 'Hinzufügen'),
       h('button', { class: 'btn sm', onClick: () => openEditGroup(e) }, icon('edit'), 'Bearbeiten')),
@@ -258,7 +260,7 @@ export function memberPanel(e) {
 }
 
 export function openMembersModal(e) {
-  openModal({ title: groupName(e), text: `${e.meta.members.length} von ${MAX_GROUP} Mitgliedern`, body: memberPanel(e), className: 'members-modal' });
+  openModal({ title: groupName(e), text: `${e.meta.members.length} von ${groupMax(e)} Mitgliedern`, body: memberPanel(e), className: 'members-modal' });
 }
 
 // ---------------------------------------------------------------- System-Nachrichten

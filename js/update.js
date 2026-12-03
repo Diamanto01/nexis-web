@@ -127,7 +127,9 @@ function install() {
 
 function refreshModal() {
   if (!els) return;
-  els.notes.innerHTML = st.notes ? renderMarkdown(st.notes) : 'Verbesserungen und Fehlerbehebungen.';
+  // Überschriften wie „## Neu in …“ als fette Zeile anzeigen
+  const notes = String(st.notes || '').replace(/^#{1,6}s*(.+)$/gm, '**$1**');
+  els.notes.innerHTML = notes ? renderMarkdown(notes) : 'Verbesserungen und Fehlerbehebungen.';
   const busy = st.status === 'downloading' || st.status === 'ready';
   els.meter.classList.toggle('hidden', !busy);
   els.meter.firstChild.style.width = `${st.percent || 0}%`;

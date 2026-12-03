@@ -64,11 +64,15 @@ function showLogin(error) {
 
 let seenEpoch = null;
 let maintenanceToastShown = false;
+let seenPremiumRequests = null;
 
 async function loadAdminInfo() {
   try {
     const info = await api('admin.public');
-    state.admin = { roles: info.roles, announcement: info.announcement, badges: info.badges || {}, settings: info.settings || state.admin.settings };
+    state.admin = {
+      roles: info.roles, announcement: info.announcement, badges: info.badges || {}, settings: info.settings || state.admin.settings,
+      premium: info.premium || {}, premiumConfig: info.premiumConfig || state.admin.premiumConfig, myPremiumRequest: info.myPremiumRequest || null,
+    };
     emit('admin');
     if (info.banned) {
       await forceLogout(`Dein Account wurde von einem Admin gesperrt. Grund: ${info.banned}`);
@@ -83,6 +87,27 @@ async function loadAdminInfo() {
       return false;
     }
     applyMaintenance(s.maintenance);
+    // Besitzer: Hinweis bei neuen Premium-Anfragen („Ich habe bezahlt“)
+    if (isOwner) {
+      api('owner.premium').then((pm) => {
+        const ids = Object.keys(pm.requests || {});
+        if (seenPremiumRequests) {
+          for (const id of ids.filter((x) => !seenPremiumRequests.has(x))) {
+            ensureUsers([id]).then(() => {
+              const u = state.users.get(id);
+              const who = u ? `${u.username}#${u.tag}` : 'Jemand';
+              toast(`💎 ${who} hat Premium bezahlt – im Admin-Bereich freischalten.`, 'info', 8000);
+              sounds.request();
+              if (state.prefs.notifications) api('win.notify', { title: '💎 Premium-Anfrage', body: `${who} sagt: bezahlt` }).catch(() => {});
+            });
+          }
+        } else if (ids.length) {
+          // Direkt nach dem Login: Anfragen, die kamen, während du offline warst
+          toast(ids.length === 1 ? '💎 1 offene Premium-Anfrage – im Admin-Bereich freischalten.' : `💎 ${ids.length} offene Premium-Anfragen – im Admin-Bereich freischalten.`, 'info', 8000);
+        }
+        seenPremiumRequests = new Set(ids);
+      }).catch(() => {});
+    }
     // Update erzwingen (nur Desktop – die Web-App ist immer aktuell)
     if (!isWeb && s.minVersion && state.info?.version && versionLess(state.info.version, s.minVersion)) requireUpdate(s.minVersion);
   } catch (e) { console.warn('[nexis] Admin-Infos', e); }
@@ -165,6 +190,7 @@ async function logout(message) {
   state.social = { friends: [], incoming: [], outgoing: [], since: {} };
   state.admin = { roles: { owner: null, admins: [] }, announcement: null, badges: {}, settings: state.admin.settings };
   seenEpoch = null;
+  seenPremiumRequests = null;
   document.getElementById('maintenance-gate')?.remove();
   showLogin(typeof message === 'string' ? message : null);
 }
@@ -248,6 +274,7 @@ onEvent(async (channel, d) => {
 on('call', renderIncoming);
 on('bot-message', (d) => { if (state.me) handleDmEvent(d); });
 on('prefs', () => { if (state.me) { applyAppearance(); rememberAppearance(); } });
+on('admin', () => { if (state.me) applyAppearance(); }); // Premium kann sich geändert haben
 
 function updateTitle() {
   const s = state.sync.status;

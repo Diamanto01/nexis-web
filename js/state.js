@@ -13,7 +13,7 @@ export const state = {
   prefs: {},
   sync: { status: 'online', message: '' },
   rate: null,
-  admin: { roles: { owner: null, admins: [] }, announcement: null, badges: {}, settings: { maintenance: { on: false, message: '' }, minVersion: '', sessionEpoch: 0, registration: { mode: 'open' }, adminPerms: {} } },
+  admin: { roles: { owner: null, admins: [] }, announcement: null, badges: {}, premium: {}, premiumConfig: { enabled: false, price: '2', paypal: '' }, myPremiumRequest: null, settings: { maintenance: { on: false, message: '' }, minVersion: '', sessionEpoch: 0, registration: { mode: 'open' }, adminPerms: {} } },
 };
 
 export const platform = window.nexis?.platform || 'desktop';
@@ -28,6 +28,11 @@ export function roleOf(id) {
 }
 export const isAdminMe = () => !!state.me && roleOf(state.me.id) !== 'user';
 
+// ---------------------------------------------------------------- 💎 Premium
+export const PREMIUM = { uploadMB: 25, freeUploadMB: 8, groupMax: 25, freeGroupMax: 10, themes: ['crimson'], decorations: ['rainbow', 'neon', 'fire', 'ice'] };
+export const isPremium = (id) => !!id && (roleOf(id) === 'owner' || !!state.admin.premium?.[id]);
+export const isPremiumMe = () => !!state.me && isPremium(state.me.id);
+
 /** Abzeichen hinter Namen: Besitzer, Admin, Bot und eigene Abzeichen (vom Besitzer vergeben). */
 export function roleBadge(id) {
   if (id === BOT_ID) return h('span', { class: 'role-badge bot', title: 'Test-Buddy' }, 'BOT');
@@ -35,6 +40,7 @@ export function roleBadge(id) {
   const role = roleOf(id);
   if (role === 'owner') out.push(h('span', { class: 'role-badge owner', title: 'Besitzer von Nexis' }, '👑 Besitzer'));
   if (role === 'admin') out.push(h('span', { class: 'role-badge admin', title: 'Admin' }, '🛡️ Admin'));
+  if (state.admin.premium?.[id]) out.push(h('span', { class: 'role-badge premium', title: 'Unterstützt Nexis mit Premium' }, '💎 Premium'));
   for (const b of state.admin.badges?.[id] || []) {
     out.push(h('span', { class: 'role-badge custom', style: { '--badge-c': b.color }, title: 'Abzeichen vom Besitzer' }, `${b.emoji ? `${b.emoji} ` : ''}${b.text}`.trim()));
   }

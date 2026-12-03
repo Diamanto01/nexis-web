@@ -1,13 +1,13 @@
 // Darstellung: Theme, App-Farbe, Schriftgröße, Dichte, Chat-Hintergrund, Avatar-Form, Animationen.
 import { api } from './api.js';
-import { state, isWeb } from './state.js';
+import { state, isWeb, isPremiumMe } from './state.js';
 import { startThemeEffects, stopThemeEffects } from './theme-effects.js';
 
 export const THEMES = [
   { id: 'dark', name: 'Dunkel', colors: ['#08090d', '#13151d', '#7c5cff'] },
   {
     id: 'crimson', name: 'Crimson Clock', jp: '時の紅', colors: ['#0a0608', '#1f0e14', '#e11d48'],
-    accent: '#e11d48', accent2: '#d4af37', accent3: '#ff6b8b', effects: true,
+    accent: '#e11d48', accent2: '#d4af37', accent3: '#ff6b8b', effects: true, premium: true,
   },
   { id: 'midnight', name: 'Mitternacht (OLED)', colors: ['#000000', '#0a0a0d', '#7c5cff'] },
   { id: 'nebula', name: 'Nebula', colors: ['#0c0718', '#1a1030', '#c084fc'] },
@@ -38,7 +38,9 @@ let lastTheme = null;
 export function applyAppearance() {
   const p = state.prefs;
   const root = document.documentElement;
-  root.dataset.theme = p.theme || 'dark';
+  // Premium-Themes nur mit Premium (vor dem Login darf das zuletzt genutzte bleiben)
+  const wanted = THEMES.find((t) => t.id === p.theme);
+  root.dataset.theme = wanted?.premium && state.me && !isPremiumMe() ? 'dark' : (p.theme || 'dark');
   root.dataset.density = p.density || 'cozy';
   root.dataset.chatbg = p.chatBg || 'none';
   root.dataset.avatarShape = p.avatarShape || 'circle';
