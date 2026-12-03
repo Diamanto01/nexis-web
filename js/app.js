@@ -7,6 +7,7 @@ import {
 import { dmEntry, loadLatest, handleDmEvent, recompute, takePendingNotificationDm } from './dms.js';
 import { ensureBotWelcome, botDays, botDmId } from './bot.js';
 import { loadGroups, handleGroupEvent } from './groups.js';
+import { initUpdates, handleUpdate } from './update.js';
 import { applyAppearance, applyDefaultAppearance, rememberAppearance } from './appearance.js';
 import { openDm } from './nav.js';
 import { toast } from './ui.js';
@@ -33,6 +34,7 @@ async function boot() {
     return;
   }
   const info = state.info;
+  initUpdates();
   if (!info.configured) {
     renderSetup(root, { onDone: boot, defaults: info.defaults });
     return;
@@ -144,7 +146,7 @@ on('reset-connection', async () => {
 
 // ---------------------------------------------------------------- Ereignisse vom Hauptprozess
 onEvent(async (channel, d) => {
-  if (!state.me && !['status', 'rate'].includes(channel)) return;
+  if (!state.me && !['status', 'rate', 'update'].includes(channel)) return;
   switch (channel) {
     case 'social': {
       const before = new Set(state.social.incoming);
@@ -194,6 +196,9 @@ onEvent(async (channel, d) => {
       break;
     case 'group':
       await handleGroupEvent(d);
+      break;
+    case 'update':
+      handleUpdate(d);
       break;
     case 'notification-click': {
       const dmId = takePendingNotificationDm();

@@ -12,6 +12,7 @@ import { applyOutputDevice } from '../call.js';
 import { THEMES, UI_ACCENTS } from '../appearance.js';
 import { SOUND_STYLES, message as playMessageSound } from '../sounds.js';
 import { botClear } from '../bot.js';
+import { getUpdateState, updateStatusText, openUpdateModal } from '../update.js';
 import { renderAdmin } from './admin.js';
 
 const DECORATIONS = [
@@ -548,6 +549,16 @@ function renderConnection(root, { close }) {
           h('div', { class: 'k' }, 'Version'), h('div', { class: 'v' }, state.info?.version || '–'))),
       h('div', { class: 'settings-card' },
         h('div', { class: 'setting-row' },
+          h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, `Updates · du hast Version ${state.info?.version || '–'}`), h('div', { class: 'sr-desc' }, updateStatusText(getUpdateState()))),
+          getUpdateState().status === 'available'
+            ? h('button', { class: 'btn primary sm', onClick: () => openUpdateModal() }, icon('download'), 'Jetzt aktualisieren')
+            : h('button', {
+              class: 'btn sm',
+              disabled: ['dev', 'unsupported', 'web', 'checking', 'downloading'].includes(getUpdateState().status),
+              onClick: async () => { try { const s = await api('update.check'); if (s.status === 'available') openUpdateModal(); } catch (e) { toast(e.message, 'error'); } },
+            }, icon('refresh'), 'Nach Updates suchen'))),
+      h('div', { class: 'settings-card' },
+        h('div', { class: 'setting-row' },
           h('div', { class: 'sr-text' }, h('div', { class: 'sr-title' }, 'Verbindung neu einrichten'), h('div', { class: 'sr-desc' }, 'Entfernt den gespeicherten Token von diesem PC und meldet dich ab. Deine Daten im Repo bleiben erhalten.')),
           h('button', {
             class: 'btn danger sm',
@@ -560,6 +571,6 @@ function renderConnection(root, { close }) {
           }, 'Trennen'))));
   };
   render();
-  const offs = [on('rate', render), on('sync', render)];
+  const offs = [on('rate', render), on('sync', render), on('update', render)];
   return () => offs.forEach((off) => off());
 }
